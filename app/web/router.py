@@ -23,20 +23,26 @@ def index_view(request: Request, db: Session = Depends(get_db)):
     scripts = ScriptService.get_all_scripts(db)
     metrics = ScriptService.get_dashboard_metrics(db)
     categories = ScriptService.get_all_categories(db)
-    return templates.TemplateResponse("dashboard.html", {
-        "request": request,
-        "scripts": scripts,
-        "metrics": metrics,
-        "categories": categories
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={
+            "scripts": scripts,
+            "metrics": metrics,
+            "categories": categories
+        }
+    )
 
 @router.get("/partials/scripts-list", response_class=HTMLResponse)
 def partial_scripts_list(request: Request, db: Session = Depends(get_db)):
     metrics = ScriptService.get_dashboard_metrics(db)
-    return templates.TemplateResponse("components/scripts_list_table.html", {
-        "request": request,
-        "metrics": metrics
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="components/scripts_list_table.html",
+        context={
+            "metrics": metrics
+        }
+    )
 
 @router.get("/api/categories", response_model=List[str])
 def api_get_categories(db: Session = Depends(get_db)):
@@ -159,18 +165,21 @@ def script_detail_view(request: Request, script_id: int, page: int = 1, db: Sess
 
     freq_human = translate_cron_to_human(script.cron_expression)
 
-    return templates.TemplateResponse("script_detail.html", {
-        "request": request,
-        "script": script,
-        "executions_list": executions_with_relative_num,
-        "total_executions": total_executions,
-        "current_page": current_page,
-        "total_pages": total_pages,
-        "latest_execution": latest_execution,
-        "chart_data": chart_data,
-        "freq_human": freq_human,
-        "metrics": metrics
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="script_detail.html",
+        context={
+            "script": script,
+            "executions_list": executions_with_relative_num,
+            "total_executions": total_executions,
+            "current_page": current_page,
+            "total_pages": total_pages,
+            "latest_execution": latest_execution,
+            "chart_data": chart_data,
+            "freq_human": freq_human,
+            "metrics": metrics
+        }
+    )
 
 @router.get("/scripts/{script_id}/edit", response_class=HTMLResponse)
 def edit_script_view(request: Request, script_id: int, db: Session = Depends(get_db)):
@@ -179,12 +188,15 @@ def edit_script_view(request: Request, script_id: int, db: Session = Depends(get
         raise HTTPException(status_code=404, detail="Objeto no encontrado")
     categories = ScriptService.get_all_categories(db)
     metrics = ScriptService.get_dashboard_metrics(db)
-    return templates.TemplateResponse("script_form.html", {
-        "request": request,
-        "script": script,
-        "categories": categories,
-        "metrics": metrics
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="script_form.html",
+        context={
+            "script": script,
+            "categories": categories,
+            "metrics": metrics
+        }
+    )
 
 @router.post("/web/scripts/{script_id}/edit")
 def update_script_from_form(
@@ -217,22 +229,29 @@ def update_script_from_form(
         script = ScriptService.get_script_by_id(db, script_id)
         categories = ScriptService.get_all_categories(db)
         metrics = ScriptService.get_dashboard_metrics(db)
-        return templates.TemplateResponse("script_form.html", {
-            "request": request,
-            "script": script,
-            "categories": categories,
-            "metrics": metrics,
-            "error": str(e)
-        }, status_code=400)
+        return templates.TemplateResponse(
+            request=request,
+            name="script_form.html",
+            context={
+                "script": script,
+                "categories": categories,
+                "metrics": metrics,
+                "error": str(e)
+            },
+            status_code=400
+        )
 
 @router.post("/web/scripts/{script_id}/move-category")
 def move_script_category_web(script_id: int, request: Request, category: str = Form(...), db: Session = Depends(get_db)):
     ScriptService.update_script_category(db, script_id, category)
     metrics = ScriptService.get_dashboard_metrics(db)
-    return templates.TemplateResponse("components/scripts_list_table.html", {
-        "request": request,
-        "metrics": metrics
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="components/scripts_list_table.html",
+        context={
+            "metrics": metrics
+        }
+    )
 
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):
