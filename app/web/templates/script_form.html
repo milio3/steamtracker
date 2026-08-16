@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}{{ 'Editar Objeto' if script else 'Rastrear Nuevo Objeto' }} - Steam Market Tracker{% endblock %}
+{% block title %}{{ 'Editar Objeto' if script else 'Añadir Objeto' }} - SteamTracker{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto space-y-6">
+<div class="max-w-2xl mx-auto space-y-6">
     <div>
         <a href="{{ '/scripts/' ~ script.id if script else '/' }}" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition">&larr; Volver</a>
-        <h1 class="text-2xl font-black text-white mt-2">{{ 'Editar Parámetros' if script else 'Rastrear Nuevo Objeto en Steam Market' }}</h1>
-        <p class="text-sm text-slate-400">Pega el enlace oficial del objeto en Steam Community Market y asigna una categoría para organizarlo.</p>
+        <h1 class="text-2xl font-black text-white mt-2">{{ 'Editar Parámetros' if script else 'Añadir Objeto a la Lista de Deseos' }}</h1>
+        <p class="text-sm text-slate-400">Pega el enlace oficial del objeto en Steam Community Market y asígnale una categoría.</p>
     </div>
 
     {% if error %}
@@ -20,7 +20,7 @@
     </div>
     {% endif %}
 
-    <form action="{{ '/web/scripts/' ~ script.id ~ '/edit' if script else '/web/scripts/create' }}" method="POST" class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6 shadow-sm">
+    <form action="{{ '/web/scripts/' ~ script.id ~ '/edit' if script else '/web/scripts/create' }}" method="POST" class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5 shadow-sm">
         <!-- Enlace Inequívoco de Steam -->
         <div class="space-y-4">
             <div>
@@ -31,7 +31,7 @@
                        value="{{ (script.config.steam_url if script and script.config else '') or (form_data.steam_url if form_data else '') }}" 
                        placeholder="https://steamcommunity.com/market/listings/730/..." 
                        class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-mono">
-                <span class="text-xs text-slate-500 mt-1.5 block">
+                <span class="text-xs text-slate-500 mt-1 block">
                     Copia y pega la URL directa de la barra de direcciones de Steam.
                 </span>
             </div>
@@ -49,7 +49,7 @@
                     <label for="category" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Categoría / Grupo</label>
                     <input type="text" id="category" name="category" list="categories-list"
                            value="{{ (script.category if script else '') or (form_data.category if form_data else '') or 'Sin categorizar' }}" 
-                           placeholder="Ej: Armas Principales, Inversiones, CS2..." 
+                           placeholder="Ej: Armas Principales, Inversiones..." 
                            class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
                     <datalist id="categories-list">
                         {% for cat in categories %}
@@ -58,20 +58,10 @@
                     </datalist>
                 </div>
             </div>
-
-            <div>
-                <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Notas / Descripción (Opcional)</label>
-                <input type="text" id="description" name="description" 
-                       value="{{ (script.description if script and script.description else '') or (form_data.description if form_data else '') }}" 
-                       placeholder="Ej: Para completar inventario personal" 
-                       class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-            </div>
         </div>
 
         <!-- Frecuencia y Precio Objetivo Alineados -->
-        <div class="border-t border-slate-800 pt-5 space-y-4">
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Monitorización y Alerta de Compra</h3>
-
+        <div class="border-t border-slate-800 pt-4 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label for="target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1 whitespace-nowrap">
@@ -93,7 +83,7 @@
                 </div>
 
                 <div>
-                    <label for="cron_expression" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Frecuencia de Consulta *</label>
+                    <label for="cron_expression" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Frecuencia *</label>
                     {% set current_cron = (script.cron_expression if script else '') or (form_data.cron_expression if form_data else '*/30 * * * *') %}
                     <select id="cron_expression" name="cron_expression" required 
                             class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
@@ -109,11 +99,11 @@
             </div>
         </div>
 
-        <div class="pt-4 flex items-center justify-end space-x-3">
+        <div class="pt-3 flex items-center justify-end space-x-3">
             <a href="{{ '/scripts/' ~ script.id if script else '/' }}" class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition">Cancelar</a>
             <button type="submit" class="px-5 py-2.5 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition flex items-center">
                 <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                {{ 'Guardar Cambios' if script else 'Verificar y Rastrear Objeto' }}
+                {{ 'Guardar Cambios' if script else 'Verificar y Añadir Objeto' }}
             </button>
         </div>
     </form>

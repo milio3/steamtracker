@@ -3,16 +3,13 @@
     <div class="border-b border-slate-800/80 last:border-b-0 category-container" data-category="{{ cat_name }}">
         <!-- Cabecera de Categoría (Colapsable y Zona Drop) -->
         <details class="group/cat" open>
-            <summary class="flex items-center justify-between px-6 py-3.5 bg-slate-950/90 hover:bg-slate-800/40 cursor-pointer list-none border-b border-slate-800/50 transition select-none">
-                <div class="flex items-center space-x-3">
-                    <span class="w-6 h-6 rounded bg-sky-950/80 border border-sky-800 flex items-center justify-center text-sky-400 font-bold text-xs">
-                        📁
+            <summary class="flex items-center justify-between px-6 py-3 bg-slate-950/90 hover:bg-slate-800/40 cursor-pointer list-none border-b border-slate-800/50 transition select-none">
+                <div class="flex items-center space-x-2.5">
+                    <span class="text-sm">📁</span>
+                    <span class="font-bold text-white text-sm tracking-wide">{{ cat_name }}</span>
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                        {{ cat_items|length }}
                     </span>
-                    <span class="font-bold text-white text-base tracking-wide">{{ cat_name }}</span>
-                    <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                        {{ cat_items|length }} {{ 'objeto' if cat_items|length == 1 else 'objetos' }}
-                    </span>
-                    <span class="text-[11px] text-slate-500 italic hidden sm:inline">(Arrastra filas aquí para mover)</span>
                 </div>
                 <div class="flex items-center space-x-2 text-xs text-slate-400">
                     <span class="text-[11px] group-open/cat:hidden">Plegado</span>
@@ -20,14 +17,15 @@
                 </div>
             </summary>
 
-            <table class="min-w-full divide-y divide-slate-800 text-left text-sm table-fixed">
+            <table class="min-w-full divide-y divide-slate-800 text-left text-xs table-fixed">
                 <thead class="bg-slate-900/60 border-b border-slate-800">
-                    <tr class="text-slate-400 font-semibold text-xs uppercase tracking-wider">
-                        <th class="py-3 px-6 w-2/5">OBJETO & ENLACE</th>
-                        <th class="py-3 px-6 w-1/6">PRECIO ACTUAL</th>
-                        <th class="py-3 px-6 w-1/6">FRECUENCIA</th>
-                        <th class="py-3 px-6 w-1/6">PRÓXIMA CONSULTA</th>
-                        <th class="py-3 px-6 w-1/4 text-right">ACCIONES</th>
+                    <tr class="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                        <th class="py-3 px-4 w-16 text-center">ESTADO</th>
+                        <th class="py-3 px-4 w-2/5">OBJETO</th>
+                        <th class="py-3 px-4 w-1/6 text-center">PRECIO ACTUAL</th>
+                        <th class="py-3 px-4 w-1/6 text-center">FRECUENCIA</th>
+                        <th class="py-3 px-4 w-1/6 text-center">PRÓXIMA CONSULTA</th>
+                        <th class="py-3 px-4 w-1/4 text-right">ACCIONES</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/60 text-slate-300 dropzone" data-category="{{ cat_name }}">
@@ -35,95 +33,94 @@
                     {% set script = item.script %}
                     {% set cur_price = item.current_price %}
                     {% set target_p = script.config.target_price if script.config else None %}
-                    <tr class="hover:bg-slate-800/40 transition cursor-grab active:cursor-grabbing draggable-row" 
+                    {% set is_active = (script.state == 'ACTIVE') %}
+                    <tr class="hover:bg-slate-800/40 transition draggable-row {% if not is_active %}opacity-50 grayscale-[40%]{% endif %}" 
                         draggable="true" 
                         data-script-id="{{ script.id }}"
                         data-current-category="{{ cat_name }}">
-                        <!-- Objeto & Enlace -->
-                        <td class="py-4 px-6">
+                        
+                        <!-- Toggle ON / OFF Compacto a la izquierda -->
+                        <td class="py-3.5 px-4 text-center align-middle">
+                            <button 
+                                hx-post="/web/scripts/{{ script.id }}/toggle" 
+                                class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-bold border transition {% if is_active %}bg-emerald-950/80 hover:bg-emerald-900 border-emerald-700 text-emerald-400{% else %}bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-400{% endif %}"
+                                title="{{ 'Pausar monitorización' if is_active else 'Activar monitorización' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {% if is_active %}bg-emerald-400 animate-pulse{% else %}bg-slate-500{% endif %}"></span>
+                                <span>{{ 'ON' if is_active else 'OFF' }}</span>
+                            </button>
+                        </td>
+
+                        <!-- Nombre del Objeto (Clic lleva al detalle) -->
+                        <td class="py-3.5 px-4 align-middle">
                             <div class="flex items-center space-x-3">
-                                <span class="text-slate-600 hover:text-slate-400 drag-handle cursor-grab" title="Arrastrar para cambiar categoría">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
+                                <span class="text-slate-600 hover:text-slate-400 cursor-grab drag-handle" title="Arrastrar para mover de categoría">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
                                 </span>
                                 {% if script.config and script.config.item_icon_url %}
-                                    <img src="{{ script.config.item_icon_url }}" class="w-10 h-10 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
+                                    <img src="{{ script.config.item_icon_url }}" class="w-9 h-9 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
                                 {% endif %}
                                 <div class="truncate">
-                                    <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-base transition block truncate">
+                                    <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-sm transition block truncate" title="Ver detalles y evolución histórica">
                                         {{ script.name }}
                                     </a>
-                                    <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
-                                        {% if script.config and script.config.steam_url %}
-                                            <a href="{{ script.config.steam_url }}" target="_blank" rel="noopener noreferrer" class="text-sky-400/80 hover:text-sky-300 flex items-center">
-                                                Ver en Steam
-                                                <svg class="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                                            </a>
-                                        {% endif %}
-                                        {% if target_p is not none %}
-                                            <span>&bull; Objetivo: <strong class="text-slate-300" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float) }} {{ script.config.currency or 'EUR' }}</strong></span>
-                                        {% endif %}
-                                    </div>
+                                    {% if target_p is not none %}
+                                        <div class="text-[11px] text-slate-400 mt-0.5">
+                                            Objetivo: <span class="text-slate-300 font-medium" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float) }} {{ script.config.currency or 'EUR' }}</span>
+                                        </div>
+                                    {% endif %}
                                 </div>
                             </div>
                         </td>
 
-                        <!-- Precio Actual (Verde si <= target, Rojo si > target) -->
-                        <td class="py-4 px-6 whitespace-nowrap">
+                        <!-- Precio Actual (Badge sutil: verde suave o rojo/gris suave) -->
+                        <td class="py-3.5 px-4 text-center align-middle whitespace-nowrap">
                             {% if cur_price is not none %}
                                 {% set is_good_price = target_p is not none and (cur_price|float <= target_p|float) %}
-                                <div class="inline-flex items-center px-2.5 py-1 rounded-lg border font-black text-sm {% if is_good_price %}bg-emerald-950/70 border-emerald-700 text-emerald-400{% else %}bg-rose-950/70 border-rose-800 text-rose-400{% endif %}">
-                                    <span data-price-val="{{ cur_price }}" data-price-curr="{{ script.config.currency or 'EUR' }}">
-                                        {{ "%.2f"|format(cur_price|float) }} {{ script.config.currency or 'EUR' }}
-                                    </span>
-                                </div>
+                                <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold {% if is_good_price %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
+                                      data-price-val="{{ cur_price }}" 
+                                      data-price-curr="{{ script.config.currency or 'EUR' }}">
+                                    {{ "%.2f"|format(cur_price|float) }} {{ script.config.currency or 'EUR' }}
+                                </span>
                             {% else %}
-                                <span class="text-xs text-slate-500 italic">Pendiente...</span>
+                                <span class="text-slate-500 text-[11px]">Pendiente</span>
                             {% endif %}
                         </td>
 
-                        <!-- Frecuencia en texto humano -->
-                        <td class="py-4 px-6 whitespace-nowrap text-xs font-medium text-slate-300">
+                        <!-- Frecuencia -->
+                        <td class="py-3.5 px-4 text-center align-middle whitespace-nowrap text-slate-300">
                             {{ item.freq_human }}
                         </td>
 
                         <!-- Próxima Consulta -->
-                        <td class="py-4 px-6 whitespace-nowrap text-xs text-slate-400">
-                            {% if script.next_run_at and script.state == 'ACTIVE' %}
+                        <td class="py-3.5 px-4 text-center align-middle whitespace-nowrap text-slate-400 text-[11px]">
+                            {% if script.next_run_at and is_active %}
                                 {{ script.next_run_at.strftime('%Y-%m-%d %H:%M:%S') }}
                             {% else %}
-                                <span class="text-slate-600">Pausado</span>
+                                <span class="text-slate-600">-</span>
                             {% endif %}
                         </td>
 
-                        <!-- Acciones con Botón Estado (Activo / Pausa) -->
-                        <td class="py-4 px-6 text-right whitespace-nowrap space-x-2">
-                            <!-- Botón Comprobar Ahora con auto-refresh -->
+                        <!-- Acciones: Comprobar (con Loader) + Enlace Steam a la derecha -->
+                        <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap space-x-2">
+                            <!-- Botón Comprobar Ahora con Loader interactivo -->
                             <button 
                                 hx-post="/api/scripts/{{ script.id }}/run" 
-                                class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-800/60 transition"
+                                class="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded bg-sky-950/60 hover:bg-sky-900 text-sky-300 border border-sky-800/70 transition"
                                 title="Comprobar precio más bajo ahora">
-                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
-                                Comprobar
+                                <span class="htmx-indicator steam-loader mr-1.5"></span>
+                                <svg class="w-3.5 h-3.5 mr-1 htmx-not-request" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                                <span>Comprobar</span>
                             </button>
 
-                            <!-- Botón que cambia entre Activo y Pausa según estado -->
-                            <button 
-                                hx-post="/web/scripts/{{ script.id }}/toggle" 
-                                hx-target="#scripts-list"
-                                class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded {% if script.state == 'ACTIVE' %}bg-emerald-950/80 hover:bg-rose-950/80 text-emerald-300 hover:text-rose-300 border border-emerald-700 hover:border-rose-700{% else %}bg-slate-800 hover:bg-emerald-950/80 text-slate-400 hover:text-emerald-300 border border-slate-700 hover:border-emerald-700{% endif %} transition"
-                                title="Clic para alternar entre Activo y Pausa">
-                                {% if script.state == 'ACTIVE' %}
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
-                                    Activo
-                                {% else %}
-                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500 mr-1.5"></span>
-                                    Pausado
-                                {% endif %}
-                            </button>
-
-                            <a href="/scripts/{{ script.id }}" class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                                Detalles
-                            </a>
+                            <!-- Enlace Ver en Steam a la derecha -->
+                            {% if script.config and script.config.steam_url %}
+                                <a href="{{ script.config.steam_url }}" target="_blank" rel="noopener noreferrer" 
+                                   class="inline-flex items-center px-2 py-1 text-xs text-slate-400 hover:text-sky-300 rounded hover:bg-slate-800 transition"
+                                   title="Abrir página del objeto en Steam Market">
+                                    <span>Steam</span>
+                                    <svg class="w-3 h-3 ml-1 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                </a>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}
@@ -134,7 +131,7 @@
     {% endfor %}
 {% else %}
     <div class="py-12 text-center text-slate-500 text-sm">
-        No tienes ningún objeto en tu lista de deseos de Steam Market. Haz clic en "+ Rastrear Objeto" para pegar el enlace.
+        No tienes ningún objeto en tu lista de deseos de Steam Market. Haz clic en "+ Añadir Objeto" para pegar el enlace.
     </div>
 {% endif %}
 
@@ -146,13 +143,13 @@
         document.querySelectorAll('.draggable-row').forEach(row => {
             row.addEventListener('dragstart', (e) => {
                 draggedRow = row;
-                row.classList.add('opacity-40', 'bg-sky-950/40');
+                row.classList.add('opacity-30', 'bg-sky-950/40');
                 e.dataTransfer.setData('text/plain', row.getAttribute('data-script-id'));
             });
 
             row.addEventListener('dragend', () => {
                 if (draggedRow) {
-                    draggedRow.classList.remove('opacity-40', 'bg-sky-950/40');
+                    draggedRow.classList.remove('opacity-30', 'bg-sky-950/40');
                 }
                 draggedRow = null;
                 document.querySelectorAll('.dropzone, .category-container').forEach(el => el.classList.remove('bg-sky-900/20', 'border-sky-500'));

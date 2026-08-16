@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Steam Market Tracker - M3Script{% endblock %}</title>
+    <title>{% block title %}SteamTracker - M3Script{% endblock %}</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -35,6 +35,21 @@
         .htmx-indicator { display: none; }
         .htmx-request .htmx-indicator { display: inline-block; }
         .htmx-request.htmx-indicator { display: inline-block; }
+        
+        /* Spinner Loader animado para HTMX */
+        .steam-loader {
+            border: 2px solid rgba(56, 189, 248, 0.2);
+            border-top: 2px solid #38bdf8;
+            border-radius: 50%;
+            width: 14px;
+            height: 14px;
+            animation: spin 0.6s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body class="h-full flex flex-col font-sans antialiased">
@@ -48,26 +63,22 @@
                     </span>
                     <span>Steam<span class="text-sky-400">Tracker</span></span>
                 </a>
-                <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-800 text-slate-300 border border-slate-700">Lista de Deseos &bull; Precios en Vivo</span>
             </div>
             
             <nav class="flex items-center space-x-4">
-                <!-- Selector de Moneda Global (EUR / USD) - EUR seleccionado por defecto -->
+                <!-- Selector de Moneda Global (EUR / USD) sin texto 'Moneda:' -->
                 <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
-                    <span class="text-slate-500 px-2 flex items-center">
-                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Moneda:
-                    </span>
                     <button type="button" id="currency-btn-eur" onclick="setGlobalCurrency('EUR')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">EUR (€)</button>
                     <button type="button" id="currency-btn-usd" onclick="setGlobalCurrency('USD')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">USD ($)</button>
                 </div>
 
-                <a href="/" class="text-sm font-medium text-slate-300 hover:text-white transition">Lista de Deseos</a>
-                <a href="/docs" target="_blank" class="text-sm font-medium text-slate-400 hover:text-white transition">API Docs</a>
-                <a href="/scripts/new" class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    + Rastrear Objeto
-                </a>
+                <!-- Botón de Gestión de Categorías -->
+                <button type="button" onclick="openCategoriesModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center">
+                    <svg class="w-3.5 h-3.5 mr-1.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    Categorías
+                </button>
+
+                <a href="/docs" target="_blank" class="text-xs font-medium text-slate-400 hover:text-white transition">API Docs</a>
             </nav>
         </div>
     </header>
@@ -77,12 +88,44 @@
         {% block content %}{% endblock %}
     </main>
 
+    <!-- Modal para Gestionar Categorías -->
+    <div id="categories-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center">
+                    <span class="mr-2">📁</span> Gestión de Categorías
+                </h3>
+                <button type="button" onclick="closeCategoriesModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+            </div>
+
+            <!-- Formulario para Añadir Nueva Categoría -->
+            <form action="/web/categories/create" method="POST" class="flex space-x-2">
+                <input type="text" name="name" required placeholder="Nombre de la nueva categoría..." 
+                       class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
+                    + Añadir
+                </button>
+            </form>
+
+            <!-- Listado de Categorías Existentes con opción de Renombrar / Borrar -->
+            <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="categories-list-container">
+                <!-- Se cargan dinámicamente -->
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 text-right">
+                <button type="button" onclick="closeCategoriesModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer class="border-t border-slate-800/80 bg-slate-900/40 py-6 text-center text-xs text-slate-500">
-        <p>Steam Community Market Tracker &bull; Monitor de precios más bajos para Raspberry Pi 4</p>
+        <p>Steam Community Market Tracker &bull; Monitor de precios para Raspberry Pi 4</p>
     </footer>
 
-    <!-- Currency Conversion Logic -->
+    <!-- Currency Conversion Logic & Categories Modal Scripts -->
     <script>
         const FX_EUR_TO_USD = 1.08;
         const FX_USD_TO_EUR = 1 / 1.08;
@@ -126,6 +169,54 @@
                 const suffix = ' ' + (curr === 'EUR' ? 'EUR' : 'USD');
                 el.innerText = prefix + convertedVal.toFixed(2) + suffix;
             });
+        }
+
+        function openCategoriesModal() {
+            fetch('/api/categories').then(r => r.json()).then(cats => {
+                const container = document.getElementById('categories-list-container');
+                container.innerHTML = '';
+                cats.forEach(c => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800/80 text-xs';
+                    const isProtected = (c === 'Sin categorizar');
+                    row.innerHTML = `
+                        <span class="font-medium text-slate-200">${c}</span>
+                        ${isProtected ? '<span class="text-[10px] text-slate-500 italic">Por defecto</span>' : `
+                        <div class="flex items-center space-x-1">
+                            <button type="button" onclick="renameCategoryPrompt('${c}')" class="p-1 text-slate-400 hover:text-sky-400 transition" title="Renombrar">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            </button>
+                            <form action="/web/categories/delete" method="POST" onsubmit="return confirm('¿Eliminar la categoría \\'${c}\\'? Los objetos se moverán a Sin categorizar.');" class="inline">
+                                <input type="hidden" name="name" value="${c}">
+                                <button type="submit" class="p-1 text-slate-400 hover:text-rose-400 transition" title="Eliminar">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </form>
+                        </div>`}
+                    `;
+                    container.appendChild(row);
+                });
+                document.getElementById('categories-modal').classList.remove('hidden');
+            });
+        }
+
+        function closeCategoriesModal() {
+            document.getElementById('categories-modal').classList.add('hidden');
+        }
+
+        function renameCategoryPrompt(oldName) {
+            const newName = prompt(`Introduce el nuevo nombre para la categoría '${oldName}':`, oldName);
+            if (newName && newName.trim() && newName.trim() !== oldName) {
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/web/categories/rename';
+                form.innerHTML = `
+                    <input type="hidden" name="old_name" value="${oldName}">
+                    <input type="hidden" name="new_name" value="${newName.trim()}">
+                `;
+                document.body.appendChild(form);
+                form.submit();
+            }
         }
 
         document.addEventListener('DOMContentLoaded', () => {

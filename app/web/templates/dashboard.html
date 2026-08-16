@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Lista de Deseos - Steam Market Tracker{% endblock %}
+{% block title %}SteamTracker - Lista de Deseos{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
@@ -28,11 +28,12 @@
     <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
         <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
             <div>
-                <h2 class="text-lg font-bold text-white">Lista de Deseos (Steam Market)</h2>
+                <h2 class="text-lg font-bold text-white">Lista de Deseos</h2>
                 <p class="text-xs text-slate-400">Comprobación y búsqueda periódica del precio más bajo listado.</p>
             </div>
-            <a href="/scripts/new" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
-                + Añadir Objeto
+            <a href="/scripts/new" class="inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
+                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Añadir Objeto
             </a>
         </div>
 

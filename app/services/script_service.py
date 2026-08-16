@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models.script import Script, ScriptState
 from app.models.execution import Execution
+from app.models.category import Category
 from app.schemas.script import ScriptCreate, ScriptUpdate
 from app.plugins.registry import registry
 from app.worker.runner import compute_next_run
@@ -28,7 +29,6 @@ def translate_cron_to_human(cron_expr: str) -> str:
     if expr in cron_map:
         return cron_map[expr]
     
-    # Intérprete heurístico simple para otros casos
     parts = expr.split()
     if len(parts) == 5:
         m, h, dom, mon, dow = parts
@@ -51,15 +51,67 @@ class ScriptService:
     def get_script_by_id(db: Session, script_id: int) -> Optional[Script]:
         return db.query(Script).filter(Script.id == script_id).first()
 
+    # --- Métodos de Gestión de Categorías Persistentes ---
     @staticmethod
     def get_all_categories(db: Session) -> List[str]:
-        """Obtiene la lista única de todas las categorías existentes."""
-        categories = db.query(Script.category).distinct().all()
-        cat_list = [c[0] for c in categories if c[0]]
-        if "Sin categorizar" not in cat_list:
-            cat_list.append("Sin categorizar")
-        return cat_list
+        """Obtiene la lista única de categorías de la tabla Category y de scripts existentes."""
+        db_cats = db.query(Category.name).all()
+        cat_names = [c[0] for c in db_cats]
+        # También buscar si hay categorías asignadas en scripts
+        script_cats = db.query(Script.category).distinct().all()
+        for sc in script_cats:
+            if sc[0] and sc[0] not in cat_names:
+                cat_names.append(sc[0])
+        if "Sin categorizar" not in cat_names:
+            cat_names.insert(0, "Sin categorizar")
+        return cat_names
 
+    @staticmethod
+    def create_category(db: Session, name: str) -> Optional[Category]:
+        cleaned = name.strip()
+        if not cleaned:
+            return None
+        existing = db.query(Category).filter(Category.name == cleaned).first()
+        if existing:
+            return existing
+        new_cat = Category(name=cleaned)
+        db.add(new_cat)
+        db.commit()
+        db.refresh(new_cat)
+        return new_cat
+
+    @staticmethod
+    def rename_category(db: Session, old_name: str, new_name: str) -> bool:
+        cleaned_old = old_name.strip()
+        cleaned_new = new_name.strip()
+        if not cleaned_new or cleaned_old == cleaned_new:
+            return False
+        # Actualizar tabla de categorías
+        cat = db.query(Category).filter(Category.name == cleaned_old).first()
+        if cat:
+            cat.name = cleaned_new
+        else:
+            db.add(Category(name=cleaned_new))
+        # Actualizar todos los scripts que tengan esa categoría
+        db.query(Script).filter(Script.category == cleaned_old).update({"category": cleaned_new})
+        db.commit()
+        return True
+
+    @staticmethod
+    def delete_category(db: Session, name: str) -> bool:
+        cleaned = name.strip()
+        if not cleaned or cleaned == "Sin categorizar":
+            return False
+        # Borrar de tabla Category
+        cat = db.query(Category).filter(Category.name == cleaned).first()
+        if cat:
+            db.delete(cat)
+        # Mover los scripts asociados a "Sin categorizar"
+        db.query(Script).filter(Script.category == cleaned).update({"category": "Sin categorizar"})
+        db.commit()
+        return True
+
+    # --- Métodos de Scripts ---
     @staticmethod
     def create_script(db: Session, script_in: ScriptCreate) -> Script:
         steam_url = script_in.config.get("steam_url")
@@ -86,10 +138,13 @@ class ScriptService:
         category = (script_in.category or "").strip()
         if not category:
             category = "Sin categorizar"
+        else:
+            # Guardar categoría en tabla persistente si es nueva
+            ScriptService.create_category(db, category)
 
         db_script = Script(
             name=name,
-            description=script_in.description or f"Tracking Steam Market ({verification.get('market_hash_name')})",
+            description=None,
             category=category,
             plugin_type=script_in.plugin_type,
             cron_expression=script_in.cron_expression,
@@ -125,6 +180,8 @@ class ScriptService:
 
         if "category" in update_data:
             cat_val = (update_data["category"] or "").strip()
+            if cat_val:
+                ScriptService.create_category(db, cat_val)
             update_data["category"] = cat_val if cat_val else "Sin categorizar"
 
         if "cron_expression" in update_data and update_data["cron_expression"]:
@@ -141,11 +198,12 @@ class ScriptService:
 
     @staticmethod
     def update_script_category(db: Session, script_id: int, new_category: str) -> Optional[Script]:
-        """Actualiza la categoría de un script (usado al arrastrar y soltar)."""
+        """Actualiza la categoría de un script."""
         db_script = ScriptService.get_script_by_id(db, script_id)
         if not db_script:
             return None
         cat = new_category.strip() if new_category and new_category.strip() else "Sin categorizar"
+        ScriptService.create_category(db, cat)
         db_script.category = cat
         db_script.updated_at = datetime.datetime.now()
         db.commit()
@@ -203,23 +261,21 @@ class ScriptService:
 
         recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(10).all()
         
-        # Agrupar scripts por categoría personalizada (y mapear última ejecución y precio)
-        categories_dict: Dict[str, List[Dict[str, Any]]] = {}
+        # Inicializar todas las categorías existentes
+        all_cats = ScriptService.get_all_categories(db)
+        categories_dict: Dict[str, List[Dict[str, Any]]] = {c: [] for c in all_cats}
+
         for s in scripts:
             cat_name = (s.category or "Sin categorizar").strip()
-            if not cat_name:
+            if not cat_name or cat_name not in categories_dict:
                 cat_name = "Sin categorizar"
-            if cat_name not in categories_dict:
-                categories_dict[cat_name] = []
             
-            # Obtener última ejecución para conocer el precio actual
             latest_exec = db.query(Execution).filter(Execution.script_id == s.id).order_by(Execution.started_at.desc()).first()
             current_price = None
             if latest_exec and latest_exec.result and isinstance(latest_exec.result, dict) and "data" in latest_exec.result:
                 d = latest_exec.result["data"]
                 current_price = d.get("lowest_price") or d.get("price")
 
-            # Formatear frecuencia en lenguaje humano
             freq_human = translate_cron_to_human(s.cron_expression)
 
             categories_dict[cat_name].append({

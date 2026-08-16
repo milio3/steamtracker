@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Request, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -37,6 +37,28 @@ def partial_scripts_list(request: Request, db: Session = Depends(get_db)):
         "metrics": metrics
     })
 
+@router.get("/api/categories", response_model=List[str])
+def api_get_categories(db: Session = Depends(get_db)):
+    return ScriptService.get_all_categories(db)
+
+@router.post("/web/categories/create")
+def create_category_web(name: str = Form(...), request: Request = None, db: Session = Depends(get_db)):
+    ScriptService.create_category(db, name)
+    referer = request.headers.get("referer", "/") if request else "/"
+    return RedirectResponse(url=referer, status_code=303)
+
+@router.post("/web/categories/rename")
+def rename_category_web(old_name: str = Form(...), new_name: str = Form(...), request: Request = None, db: Session = Depends(get_db)):
+    ScriptService.rename_category(db, old_name, new_name)
+    referer = request.headers.get("referer", "/") if request else "/"
+    return RedirectResponse(url=referer, status_code=303)
+
+@router.post("/web/categories/delete")
+def delete_category_web(name: str = Form(...), request: Request = None, db: Session = Depends(get_db)):
+    ScriptService.delete_category(db, name)
+    referer = request.headers.get("referer", "/") if request else "/"
+    return RedirectResponse(url=referer, status_code=303)
+
 @router.get("/scripts/new", response_class=HTMLResponse)
 def new_script_view(request: Request, db: Session = Depends(get_db)):
     categories = ScriptService.get_all_categories(db)
@@ -51,7 +73,6 @@ def create_script_from_form(
     request: Request,
     steam_url: str = Form(...),
     name: Optional[str] = Form(None),
-    description: Optional[str] = Form(None),
     category: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
     target_price: Optional[float] = Form(None),
@@ -67,7 +88,6 @@ def create_script_from_form(
     try:
         script_in = ScriptCreate(
             name=name.strip() if name and name.strip() else "Nuevo Objeto",
-            description=description.strip() if description else None,
             category=category.strip() if category and category.strip() else "Sin categorizar",
             plugin_type="skinsmonkey",
             cron_expression=cron_expression,
@@ -84,7 +104,6 @@ def create_script_from_form(
             "form_data": {
                 "steam_url": steam_url,
                 "name": name,
-                "description": description,
                 "category": category,
                 "cron_expression": cron_expression,
                 "target_price": target_price,
@@ -101,7 +120,6 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
     executions = ScriptService.get_executions_for_script(db, script_id, limit=30)
     latest_execution = executions[0] if executions else None
 
-    # Preparar series de datos para Chart.js
     chart_data = []
     for exec in reversed(executions):
         if exec.result and isinstance(exec.result, dict) and "data" in exec.result:
@@ -142,7 +160,6 @@ def update_script_from_form(
     script_id: int,
     steam_url: str = Form(...),
     name: str = Form(...),
-    description: Optional[str] = Form(None),
     category: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
     target_price: Optional[float] = Form(None),
@@ -158,7 +175,6 @@ def update_script_from_form(
     try:
         script_update = ScriptUpdate(
             name=name,
-            description=description,
             category=category.strip() if category and category.strip() else "Sin categorizar",
             cron_expression=cron_expression,
             config=plugin_config
@@ -177,7 +193,6 @@ def update_script_from_form(
 
 @router.post("/web/scripts/{script_id}/move-category")
 def move_script_category_web(script_id: int, request: Request, category: str = Form(...), db: Session = Depends(get_db)):
-    """Endpoint para drag & drop entre categorías."""
     ScriptService.update_script_category(db, script_id, category)
     metrics = ScriptService.get_dashboard_metrics(db)
     return templates.TemplateResponse("components/scripts_list_table.html", {
@@ -188,11 +203,11 @@ def move_script_category_web(script_id: int, request: Request, category: str = F
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):
     ScriptService.toggle_state(db, script_id)
-    metrics = ScriptService.get_dashboard_metrics(db)
-    return templates.TemplateResponse("components/scripts_list_table.html", {
-        "request": request,
-        "metrics": metrics
-    })
+    # Devolver encabezado HX-Refresh para refrescar contadores en cabecera
+    return HTMLResponse(
+        content="<span>OK</span>",
+        headers={"HX-Refresh": "true"}
+    )
 
 @router.post("/web/scripts/{script_id}/delete")
 def delete_script_web(script_id: int, db: Session = Depends(get_db)):
