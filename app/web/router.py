@@ -7,6 +7,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
+from app.models.execution import Execution
 from app.services.script_service import ScriptService, translate_cron_to_human, CATEGORY_COLORS
 from app.schemas.script import ScriptCreate, ScriptUpdate
 from app.plugins.registry import registry

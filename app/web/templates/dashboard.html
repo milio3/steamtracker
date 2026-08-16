@@ -113,7 +113,7 @@
                         <!-- Precio -->
                         <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
                             {% if cur_price is not none %}
-                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if is_good_price %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
+                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if is_good_price %}bg-sky-950/70 border border-sky-800/80 text-sky-300{% else %}bg-amber-950/60 border border-amber-800/70 text-amber-300{% endif %}"
                                       data-price-val="{{ cur_price }}" 
                                       data-price-curr="{{ exec.result.data.currency or 'EUR' }}">
                                     {{ "%.2f"|format(cur_price|float)|replace('.', ',') }} {{ exec.result.data.currency or 'EUR' }}

@@ -35,15 +35,15 @@
                     <span class="text-xs text-slate-400">Precio más bajo actual:</span>
                     {% if cur_lowest is not none %}
                         <div class="flex items-center space-x-2">
-                            <!-- Indicador de Punto Verde (<= Objetivo) o Rojo (> Objetivo) -->
-                            <span class="w-2.5 h-2.5 rounded-full {% if is_good_price %}bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]{% else %}bg-rose-400{% endif %}"></span>
-                            <span class="text-lg font-black {% if is_good_price %}text-emerald-400{% else %}text-rose-400{% endif %}"
+                            <!-- Indicador de Punto Azul Celeste (<= Objetivo) o Anaranjado (> Objetivo) -->
+                            <span class="w-2.5 h-2.5 rounded-full {% if is_good_price %}bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]{% else %}bg-amber-400{% endif %}"></span>
+                            <span class="text-lg font-black {% if is_good_price %}text-sky-400{% else %}text-amber-400{% endif %}"
                                   data-price-val="{{ cur_lowest }}" 
                                   data-price-curr="{{ latest_execution.result.data.currency or 'EUR' }}">
                                 {{ "%.2f"|format(cur_lowest|float)|replace('.', ',') }} {{ latest_execution.result.data.currency or 'EUR' }}
                             </span>
                             {% if is_good_price %}
-                                <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
+                                <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-sky-950 text-sky-300 border border-sky-800">
                                     ¡Objetivo cumplido!
                                 </span>
                             {% endif %}
@@ -192,10 +192,10 @@
                             {{ exec.started_at.strftime('%d/%m/%Y %H:%M:%S') }}
                         </td>
 
-                        <!-- Precio Alineado y con Colores Objetivo -->
+                        <!-- Precio Alineado y con Colores Objetivo (Azul Celeste y Ámbar) -->
                         <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
                             {% if exec_price is not none %}
-                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if exec_is_good %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
+                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if exec_is_good %}bg-sky-950/70 border border-sky-800/80 text-sky-300{% else %}bg-amber-950/60 border border-amber-800/70 text-amber-300{% endif %}"
                                       data-price-val="{{ exec_price }}" 
                                       data-price-curr="{{ exec.result.data.currency or 'EUR' }}">
                                     {{ "%.2f"|format(exec_price|float)|replace('.', ',') }} {{ exec.result.data.currency or 'EUR' }}

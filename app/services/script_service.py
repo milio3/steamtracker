@@ -77,7 +77,12 @@ class ScriptService:
             cats_dict["Sin categorizar"] = "slate"
 
         result = []
-        for name, color in cats_dict.items():
+        # Orden alfabético de categorías con 'Sin categorizar' siempre al final
+        named_cats = sorted([k for k in cats_dict.keys() if k != "Sin categorizar"], key=lambda s: s.lower())
+        ordered_keys = named_cats + ["Sin categorizar"]
+
+        for name in ordered_keys:
+            color = cats_dict[name]
             color_key = color if color in CATEGORY_COLORS else "sky"
             result.append({
                 "name": name,
@@ -88,7 +93,7 @@ class ScriptService:
 
     @staticmethod
     def get_all_categories(db: Session) -> List[str]:
-        """Obtiene solo los nombres únicos de categorías."""
+        """Obtiene solo los nombres únicos de categorías en orden alfabético."""
         cats_data = ScriptService.get_all_categories_data(db)
         return [c["name"] for c in cats_data]
 
