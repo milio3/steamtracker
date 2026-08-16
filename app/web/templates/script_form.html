@@ -7,7 +7,7 @@
     <div>
         <a href="{{ '/scripts/' ~ script.id if script else '/' }}" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition">&larr; Volver</a>
         <h1 class="text-2xl font-black text-white mt-2">{{ 'Editar Parámetros' if script else 'Rastrear Nuevo Objeto en Steam Market' }}</h1>
-        <p class="text-sm text-slate-400">Pega el enlace oficial del objeto en Steam Community Market. Se verificará automáticamente su existencia antes de guardarlo.</p>
+        <p class="text-sm text-slate-400">Pega el enlace oficial del objeto en Steam Community Market y asigna una categoría para organizarlo.</p>
     </div>
 
     {% if error %}
@@ -32,7 +32,7 @@
                        placeholder="https://steamcommunity.com/market/listings/730/..." 
                        class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-mono">
                 <span class="text-xs text-slate-500 mt-1.5 block">
-                    Copia y pega la URL directa de la barra de direcciones de Steam. Identifica de forma inequívoca el juego, arma, skin y variantes.
+                    Copia y pega la URL directa de la barra de direcciones de Steam.
                 </span>
             </div>
 
@@ -46,12 +46,25 @@
                 </div>
 
                 <div>
-                    <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Notas / Descripción (Opcional)</label>
-                    <input type="text" id="description" name="description" 
-                           value="{{ (script.description if script and script.description else '') or (form_data.description if form_data else '') }}" 
-                           placeholder="Ej: Para completar inventario" 
+                    <label for="category" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Categoría / Grupo</label>
+                    <input type="text" id="category" name="category" list="categories-list"
+                           value="{{ (script.category if script else '') or (form_data.category if form_data else '') or 'Sin categorizar' }}" 
+                           placeholder="Ej: Armas Principales, Inversiones, CS2..." 
                            class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                    <datalist id="categories-list">
+                        {% for cat in categories %}
+                            <option value="{{ cat }}">
+                        {% endfor %}
+                    </datalist>
                 </div>
+            </div>
+
+            <div>
+                <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Notas / Descripción (Opcional)</label>
+                <input type="text" id="description" name="description" 
+                       value="{{ (script.description if script and script.description else '') or (form_data.description if form_data else '') }}" 
+                       placeholder="Ej: Para completar inventario personal" 
+                       class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
             </div>
         </div>
 
@@ -84,17 +97,16 @@
                     {% set current_cron = (script.cron_expression if script else '') or (form_data.cron_expression if form_data else '*/30 * * * *') %}
                     <select id="cron_expression" name="cron_expression" required 
                             class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                        <option value="*/5 * * * *" {% if current_cron == '*/5 * * * *' %}selected{% endif %}>Cada 5 min (*/5 * * * *)</option>
-                        <option value="*/15 * * * *" {% if current_cron == '*/15 * * * *' %}selected{% endif %}>Cada 15 min (*/15 * * * *)</option>
-                        <option value="*/30 * * * *" {% if current_cron == '*/30 * * * *' %}selected{% endif %}>Cada 30 min (*/30 * * * *)</option>
-                        <option value="0 * * * *" {% if current_cron == '0 * * * *' %}selected{% endif %}>Cada 1 hora (0 * * * *)</option>
-                        <option value="0 */8 * * *" {% if current_cron == '0 */8 * * *' %}selected{% endif %}>Cada 8 horas (0 */8 * * *)</option>
-                        <option value="0 0 * * *" {% if current_cron == '0 0 * * *' %}selected{% endif %}>Cada 1 día (0 0 * * *)</option>
-                        <option value="0 0 * * 0" {% if current_cron == '0 0 * * 0' %}selected{% endif %}>Cada 1 semana (0 0 * * 0)</option>
+                        <option value="*/5 * * * *" {% if current_cron == '*/5 * * * *' %}selected{% endif %}>Cada 5 min</option>
+                        <option value="*/15 * * * *" {% if current_cron == '*/15 * * * *' %}selected{% endif %}>Cada 15 min</option>
+                        <option value="*/30 * * * *" {% if current_cron == '*/30 * * * *' %}selected{% endif %}>Cada 30 min</option>
+                        <option value="0 * * * *" {% if current_cron == '0 * * * *' %}selected{% endif %}>Cada 1 hora</option>
+                        <option value="0 */8 * * *" {% if current_cron == '0 */8 * * *' %}selected{% endif %}>Cada 8 horas</option>
+                        <option value="0 0 * * *" {% if current_cron == '0 0 * * *' %}selected{% endif %}>Cada 1 día</option>
+                        <option value="0 0 * * 0" {% if current_cron == '0 0 * * 0' %}selected{% endif %}>Cada 1 semana</option>
                     </select>
                 </div>
             </div>
-            <span class="text-xs text-slate-500 block">El Worker consultará periódicamente a Steam según el intervalo seleccionado.</span>
         </div>
 
         <div class="pt-4 flex items-center justify-end space-x-3">

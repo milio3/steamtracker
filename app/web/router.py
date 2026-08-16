@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.services.script_service import ScriptService
+from app.services.script_service import ScriptService, translate_cron_to_human
 from app.schemas.script import ScriptCreate, ScriptUpdate
 from app.plugins.registry import registry
 from app.auth.deps import authenticate_user
@@ -21,10 +21,12 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 def index_view(request: Request, db: Session = Depends(get_db)):
     scripts = ScriptService.get_all_scripts(db)
     metrics = ScriptService.get_dashboard_metrics(db)
+    categories = ScriptService.get_all_categories(db)
     return templates.TemplateResponse("dashboard.html", {
         "request": request,
         "scripts": scripts,
-        "metrics": metrics
+        "metrics": metrics,
+        "categories": categories
     })
 
 @router.get("/partials/scripts-list", response_class=HTMLResponse)
@@ -36,10 +38,12 @@ def partial_scripts_list(request: Request, db: Session = Depends(get_db)):
     })
 
 @router.get("/scripts/new", response_class=HTMLResponse)
-def new_script_view(request: Request):
+def new_script_view(request: Request, db: Session = Depends(get_db)):
+    categories = ScriptService.get_all_categories(db)
     return templates.TemplateResponse("script_form.html", {
         "request": request,
-        "script": None
+        "script": None,
+        "categories": categories
     })
 
 @router.post("/web/scripts/create")
@@ -48,9 +52,10 @@ def create_script_from_form(
     steam_url: str = Form(...),
     name: Optional[str] = Form(None),
     description: Optional[str] = Form(None),
+    category: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
     target_price: Optional[float] = Form(None),
-    currency: str = Form("USD"),
+    currency: str = Form("EUR"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
@@ -63,6 +68,7 @@ def create_script_from_form(
         script_in = ScriptCreate(
             name=name.strip() if name and name.strip() else "Nuevo Objeto",
             description=description.strip() if description else None,
+            category=category.strip() if category and category.strip() else "Sin categorizar",
             plugin_type="skinsmonkey",
             cron_expression=cron_expression,
             config=plugin_config
@@ -70,13 +76,16 @@ def create_script_from_form(
         new_script = ScriptService.create_script(db, script_in)
         return RedirectResponse(url=f"/scripts/{new_script.id}", status_code=303)
     except ValueError as e:
+        categories = ScriptService.get_all_categories(db)
         return templates.TemplateResponse("script_form.html", {
             "request": request,
             "error": str(e),
+            "categories": categories,
             "form_data": {
                 "steam_url": steam_url,
                 "name": name,
                 "description": description,
+                "category": category,
                 "cron_expression": cron_expression,
                 "target_price": target_price,
                 "currency": currency
@@ -104,12 +113,15 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
                     "price": round(float(price), 2)
                 })
 
+    freq_human = translate_cron_to_human(script.cron_expression)
+
     return templates.TemplateResponse("script_detail.html", {
         "request": request,
         "script": script,
         "executions": executions,
         "latest_execution": latest_execution,
-        "chart_data": chart_data
+        "chart_data": chart_data,
+        "freq_human": freq_human
     })
 
 @router.get("/scripts/{script_id}/edit", response_class=HTMLResponse)
@@ -117,9 +129,11 @@ def edit_script_view(request: Request, script_id: int, db: Session = Depends(get
     script = ScriptService.get_script_by_id(db, script_id)
     if not script:
         raise HTTPException(status_code=404, detail="Objeto no encontrado")
+    categories = ScriptService.get_all_categories(db)
     return templates.TemplateResponse("script_form.html", {
         "request": request,
-        "script": script
+        "script": script,
+        "categories": categories
     })
 
 @router.post("/web/scripts/{script_id}/edit")
@@ -129,9 +143,10 @@ def update_script_from_form(
     steam_url: str = Form(...),
     name: str = Form(...),
     description: Optional[str] = Form(None),
+    category: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
     target_price: Optional[float] = Form(None),
-    currency: str = Form("USD"),
+    currency: str = Form("EUR"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
@@ -144,6 +159,7 @@ def update_script_from_form(
         script_update = ScriptUpdate(
             name=name,
             description=description,
+            category=category.strip() if category and category.strip() else "Sin categorizar",
             cron_expression=cron_expression,
             config=plugin_config
         )
@@ -151,11 +167,23 @@ def update_script_from_form(
         return RedirectResponse(url=f"/scripts/{script_id}", status_code=303)
     except ValueError as e:
         script = ScriptService.get_script_by_id(db, script_id)
+        categories = ScriptService.get_all_categories(db)
         return templates.TemplateResponse("script_form.html", {
             "request": request,
             "script": script,
+            "categories": categories,
             "error": str(e)
         }, status_code=400)
+
+@router.post("/web/scripts/{script_id}/move-category")
+def move_script_category_web(script_id: int, request: Request, category: str = Form(...), db: Session = Depends(get_db)):
+    """Endpoint para drag & drop entre categorías."""
+    ScriptService.update_script_category(db, script_id, category)
+    metrics = ScriptService.get_dashboard_metrics(db)
+    return templates.TemplateResponse("components/scripts_list_table.html", {
+        "request": request,
+        "metrics": metrics
+    })
 
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):

@@ -1,44 +1,55 @@
-{% if metrics.grouped_scripts %}
-    {% for game_name, game_scripts in metrics.grouped_scripts.items() %}
-    <div class="border-b border-slate-800/80 last:border-b-0">
-        <!-- Cabecera de Grupo por Juego (Colapsable / Acordeón) -->
-        <details class="group/game" open>
-            <summary class="flex items-center justify-between px-6 py-3 bg-slate-950/80 hover:bg-slate-800/50 cursor-pointer list-none border-b border-slate-800/50 transition select-none">
+{% if metrics.grouped_categories %}
+    {% for cat_name, cat_items in metrics.grouped_categories.items() %}
+    <div class="border-b border-slate-800/80 last:border-b-0 category-container" data-category="{{ cat_name }}">
+        <!-- Cabecera de Categoría (Colapsable y Zona Drop) -->
+        <details class="group/cat" open>
+            <summary class="flex items-center justify-between px-6 py-3.5 bg-slate-950/90 hover:bg-slate-800/40 cursor-pointer list-none border-b border-slate-800/50 transition select-none">
                 <div class="flex items-center space-x-3">
-                    <span class="w-6 h-6 rounded bg-sky-950 border border-sky-800 flex items-center justify-center text-sky-400 font-bold text-xs">
-                        🎮
+                    <span class="w-6 h-6 rounded bg-sky-950/80 border border-sky-800 flex items-center justify-center text-sky-400 font-bold text-xs">
+                        📁
                     </span>
-                    <span class="font-bold text-white text-sm tracking-wide">{{ game_name }}</span>
-                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                        {{ game_scripts|length }} {{ 'objeto' if game_scripts|length == 1 else 'objetos' }}
+                    <span class="font-bold text-white text-base tracking-wide">{{ cat_name }}</span>
+                    <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                        {{ cat_items|length }} {{ 'objeto' if cat_items|length == 1 else 'objetos' }}
                     </span>
+                    <span class="text-[11px] text-slate-500 italic hidden sm:inline">(Arrastra filas aquí para mover)</span>
                 </div>
                 <div class="flex items-center space-x-2 text-xs text-slate-400">
-                    <span class="text-[11px] group-open/game:hidden">Plegado (clic para ver)</span>
-                    <svg class="w-4 h-4 text-slate-400 group-open/game:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <span class="text-[11px] group-open/cat:hidden">Plegado</span>
+                    <svg class="w-4 h-4 text-slate-400 group-open/cat:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                 </div>
             </summary>
 
-            <table class="min-w-full divide-y divide-slate-800 text-left text-sm">
-                <thead class="bg-slate-900/40">
-                    <tr class="text-slate-400 font-medium text-xs uppercase">
-                        <th class="py-3 px-6">Objeto & Enlace</th>
-                        <th class="py-3 px-6">Estado</th>
-                        <th class="py-3 px-6">Frecuencia</th>
-                        <th class="py-3 px-6">Próxima Consulta</th>
-                        <th class="py-3 px-6 text-right">Acciones</th>
+            <table class="min-w-full divide-y divide-slate-800 text-left text-sm table-fixed">
+                <thead class="bg-slate-900/60 border-b border-slate-800">
+                    <tr class="text-slate-400 font-semibold text-xs uppercase tracking-wider">
+                        <th class="py-3 px-6 w-2/5">OBJETO & ENLACE</th>
+                        <th class="py-3 px-6 w-1/6">PRECIO ACTUAL</th>
+                        <th class="py-3 px-6 w-1/6">FRECUENCIA</th>
+                        <th class="py-3 px-6 w-1/6">PRÓXIMA CONSULTA</th>
+                        <th class="py-3 px-6 w-1/4 text-right">ACCIONES</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800/60 text-slate-300">
-                    {% for script in game_scripts %}
-                    <tr class="hover:bg-slate-800/30 transition">
+                <tbody class="divide-y divide-slate-800/60 text-slate-300 dropzone" data-category="{{ cat_name }}">
+                    {% for item in cat_items %}
+                    {% set script = item.script %}
+                    {% set cur_price = item.current_price %}
+                    {% set target_p = script.config.target_price if script.config else None %}
+                    <tr class="hover:bg-slate-800/40 transition cursor-grab active:cursor-grabbing draggable-row" 
+                        draggable="true" 
+                        data-script-id="{{ script.id }}"
+                        data-current-category="{{ cat_name }}">
+                        <!-- Objeto & Enlace -->
                         <td class="py-4 px-6">
                             <div class="flex items-center space-x-3">
+                                <span class="text-slate-600 hover:text-slate-400 drag-handle cursor-grab" title="Arrastrar para cambiar categoría">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
+                                </span>
                                 {% if script.config and script.config.item_icon_url %}
                                     <img src="{{ script.config.item_icon_url }}" class="w-10 h-10 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
                                 {% endif %}
-                                <div>
-                                    <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-base transition block">
+                                <div class="truncate">
+                                    <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-base transition block truncate">
                                         {{ script.name }}
                                     </a>
                                     <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
@@ -48,63 +59,69 @@
                                                 <svg class="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                             </a>
                                         {% endif %}
-                                        {% if script.config and script.config.target_price is not none %}
-                                            <span>&bull; Objetivo: <strong class="text-emerald-400" data-price-val="{{ script.config.target_price }}" data-price-curr="{{ script.config.currency or 'USD' }}">&le; {{ "%.2f"|format(script.config.target_price|float) }} {{ script.config.currency or 'USD' }}</strong></span>
+                                        {% if target_p is not none %}
+                                            <span>&bull; Objetivo: <strong class="text-slate-300" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float) }} {{ script.config.currency or 'EUR' }}</strong></span>
                                         {% endif %}
                                     </div>
                                 </div>
                             </div>
                         </td>
-                        <td class="py-4 px-6">
-                            {% if script.state == 'ACTIVE' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950 text-emerald-400 border border-emerald-800">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
-                                    Monitorizando
-                                </span>
-                            {% elif script.state == 'RUNNING' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-950 text-amber-400 border border-amber-800">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1.5 animate-spin"></span>
-                                    Consultando...
-                                </span>
-                            {% elif script.state == 'ERROR' %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-950 text-rose-400 border border-rose-800">
-                                    Error
-                                </span>
+
+                        <!-- Precio Actual (Verde si <= target, Rojo si > target) -->
+                        <td class="py-4 px-6 whitespace-nowrap">
+                            {% if cur_price is not none %}
+                                {% set is_good_price = target_p is not none and (cur_price|float <= target_p|float) %}
+                                <div class="inline-flex items-center px-2.5 py-1 rounded-lg border font-black text-sm {% if is_good_price %}bg-emerald-950/70 border-emerald-700 text-emerald-400{% else %}bg-rose-950/70 border-rose-800 text-rose-400{% endif %}">
+                                    <span data-price-val="{{ cur_price }}" data-price-curr="{{ script.config.currency or 'EUR' }}">
+                                        {{ "%.2f"|format(cur_price|float) }} {{ script.config.currency or 'EUR' }}
+                                    </span>
+                                </div>
                             {% else %}
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                                    Pausado
-                                </span>
+                                <span class="text-xs text-slate-500 italic">Pendiente...</span>
                             {% endif %}
                         </td>
-                        <td class="py-4 px-6 font-mono text-xs text-slate-400">
-                            {{ script.cron_expression }}
+
+                        <!-- Frecuencia en texto humano -->
+                        <td class="py-4 px-6 whitespace-nowrap text-xs font-medium text-slate-300">
+                            {{ item.freq_human }}
                         </td>
-                        <td class="py-4 px-6 text-xs text-slate-400">
-                            {% if script.next_run_at %}
+
+                        <!-- Próxima Consulta -->
+                        <td class="py-4 px-6 whitespace-nowrap text-xs text-slate-400">
+                            {% if script.next_run_at and script.state == 'ACTIVE' %}
                                 {{ script.next_run_at.strftime('%Y-%m-%d %H:%M:%S') }}
                             {% else %}
-                                <span class="text-slate-600">-</span>
+                                <span class="text-slate-600">Pausado</span>
                             {% endif %}
                         </td>
-                        <td class="py-4 px-6 text-right space-x-2">
+
+                        <!-- Acciones con Botón Estado (Activo / Pausa) -->
+                        <td class="py-4 px-6 text-right whitespace-nowrap space-x-2">
                             <!-- Botón Comprobar Ahora con auto-refresh -->
                             <button 
                                 hx-post="/api/scripts/{{ script.id }}/run" 
-                                class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-800/60 transition"
-                                title="Comprobar precio más bajo ahora y actualizar">
+                                class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-800/60 transition"
+                                title="Comprobar precio más bajo ahora">
                                 <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
                                 Comprobar
                             </button>
 
-                            <!-- Botón Pausar / Activar -->
+                            <!-- Botón que cambia entre Activo y Pausa según estado -->
                             <button 
                                 hx-post="/web/scripts/{{ script.id }}/toggle" 
                                 hx-target="#scripts-list"
-                                class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded {% if script.state == 'ACTIVE' %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% else %}bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border border-emerald-800{% endif %} transition">
-                                {% if script.state == 'ACTIVE' %}Pausar{% else %}Activar{% endif %}
+                                class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded {% if script.state == 'ACTIVE' %}bg-emerald-950/80 hover:bg-rose-950/80 text-emerald-300 hover:text-rose-300 border border-emerald-700 hover:border-rose-700{% else %}bg-slate-800 hover:bg-emerald-950/80 text-slate-400 hover:text-emerald-300 border border-slate-700 hover:border-emerald-700{% endif %} transition"
+                                title="Clic para alternar entre Activo y Pausa">
+                                {% if script.state == 'ACTIVE' %}
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
+                                    Activo
+                                {% else %}
+                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500 mr-1.5"></span>
+                                    Pausado
+                                {% endif %}
                             </button>
 
-                            <a href="/scripts/{{ script.id }}" class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                            <a href="/scripts/{{ script.id }}" class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
                                 Detalles
                             </a>
                         </td>
@@ -120,3 +137,61 @@
         No tienes ningún objeto en tu lista de deseos de Steam Market. Haz clic en "+ Rastrear Objeto" para pegar el enlace.
     </div>
 {% endif %}
+
+<!-- Script de Drag & Drop para mover objetos entre categorías -->
+<script>
+    (function initDragAndDrop() {
+        let draggedRow = null;
+
+        document.querySelectorAll('.draggable-row').forEach(row => {
+            row.addEventListener('dragstart', (e) => {
+                draggedRow = row;
+                row.classList.add('opacity-40', 'bg-sky-950/40');
+                e.dataTransfer.setData('text/plain', row.getAttribute('data-script-id'));
+            });
+
+            row.addEventListener('dragend', () => {
+                if (draggedRow) {
+                    draggedRow.classList.remove('opacity-40', 'bg-sky-950/40');
+                }
+                draggedRow = null;
+                document.querySelectorAll('.dropzone, .category-container').forEach(el => el.classList.remove('bg-sky-900/20', 'border-sky-500'));
+            });
+        });
+
+        document.querySelectorAll('.dropzone, .category-container').forEach(zone => {
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('bg-sky-900/20');
+            });
+
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('bg-sky-900/20');
+            });
+
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('bg-sky-900/20');
+                const targetCategory = zone.getAttribute('data-category');
+                const scriptId = e.dataTransfer.getData('text/plain');
+                if (scriptId && targetCategory) {
+                    const formData = new FormData();
+                    formData.append('category', targetCategory);
+                    fetch(`/web/scripts/${scriptId}/move-category`, {
+                        method: 'POST',
+                        body: formData
+                    }).then(res => res.text()).then(html => {
+                        const container = document.getElementById('scripts-list');
+                        if (container) {
+                            container.innerHTML = html;
+                            if (window.updateCurrencyUI) {
+                                window.updateCurrencyUI(window.getStoredCurrency());
+                            }
+                            initDragAndDrop();
+                        }
+                    });
+                }
+            });
+        });
+    })();
+</script>

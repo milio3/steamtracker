@@ -53,16 +53,18 @@
             <h3 class="text-sm font-bold text-white uppercase tracking-wider">Detalles de Seguimiento</h3>
             <div class="space-y-2 text-sm">
                 <div class="flex justify-between py-1 border-b border-slate-800/80">
-                    <span class="text-slate-400">Juego</span>
-                    <span class="font-bold text-sky-400">{{ script.config.game_name if script.config and script.config.game_name else 'Steam' }}</span>
+                    <span class="text-slate-400">Categoría</span>
+                    <span class="font-bold text-sky-400">{{ script.category or 'Sin categorizar' }}</span>
                 </div>
                 <div class="flex justify-between py-1 border-b border-slate-800/80">
                     <span class="text-slate-400">Estado</span>
-                    <span class="font-semibold text-sky-400">{{ script.state }}</span>
+                    <span class="font-semibold {% if script.state == 'ACTIVE' %}text-emerald-400{% else %}text-slate-400{% endif %}">
+                        {{ 'Activo' if script.state == 'ACTIVE' else 'Pausado' }}
+                    </span>
                 </div>
                 <div class="flex justify-between py-1 border-b border-slate-800/80">
-                    <span class="text-slate-400">Frecuencia Cron</span>
-                    <span class="font-mono text-slate-300">{{ script.cron_expression }}</span>
+                    <span class="text-slate-400">Frecuencia</span>
+                    <span class="font-medium text-slate-300">{{ freq_human }}</span>
                 </div>
                 <div class="flex justify-between py-1 border-b border-slate-800/80">
                     <span class="text-slate-400">Próxima Consulta</span>

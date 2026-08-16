@@ -15,6 +15,7 @@ class Script(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)
     description = Column(String(255), nullable=True)
+    category = Column(String(100), default="Sin categorizar", nullable=False, index=True)
     plugin_type = Column(String(50), nullable=False, index=True)
     state = Column(String(20), default=ScriptState.INACTIVE, nullable=False, index=True)
     
