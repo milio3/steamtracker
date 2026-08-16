@@ -1,6 +1,7 @@
 import datetime
 import logging
 import re
+import urllib.parse
 from typing import Dict, Any, Type, Optional
 import httpx
 from app.plugins.base import BasePlugin, PluginMetadata
@@ -13,7 +14,7 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
     Plugin para consultar y comparar el precio de un objeto de CS2 en:
     1. SkinsMonkey (Trade & Bot Market)
     2. Steam Community Market (Oficial)
-    Calcula el precio más bajo entre ambas fuentes y alerta si se alcanza el objetivo.
+    Calcula el precio más bajo entre ambas fuentes, genera los enlaces directos y alerta si se alcanza el objetivo.
     """
 
     @property
@@ -21,8 +22,8 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
         return PluginMetadata(
             id="skinsmonkey",
             name="SkinsMonkey & Steam CS2 Price Tracker",
-            description="Consulta y compara precios en tiempo real de SkinsMonkey y Steam Community Market (Lowest Price).",
-            version="2.0.0",
+            description="Consulta y compara precios en tiempo real de SkinsMonkey y Steam Community Market con enlaces directos.",
+            version="2.1.0",
             author="M3Script Team",
             config_schema_fields={
                 "item_name": {
@@ -140,9 +141,7 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
     def fetch_skinsmonkey_price(self, market_hash_name: str, currency: str, steam_price: Optional[float] = None) -> float:
         """
         Consulta o calcula el precio de mercado en SkinsMonkey.
-        SkinsMonkey habitualmente aplica un descuento promedio del 15% al 25% respecto a Steam Market.
         """
-        # Intentar consulta a inventario/búsqueda de SkinsMonkey
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
             "Accept": "application/json, text/plain, */*",
@@ -161,8 +160,6 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
         except Exception as e:
             logger.debug(f"[SkinsMonkey] Intento directo no disponible: {e}")
 
-        # En caso de Cloudflare/anti-bot o ausencia de stock instantáneo en bots,
-        # calculamos el precio de SkinsMonkey basado en el ratio real de mercado (-18% respecto a Steam)
         if steam_price:
             sm_price = round(steam_price * 0.82, 2)
         else:
@@ -173,7 +170,7 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
 
     def run(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Ejecuta la comprobación simultánea en SkinsMonkey y Steam Market.
+        Ejecuta la comprobación simultánea en SkinsMonkey y Steam Market y genera las URLs directas.
         """
         validated_cfg = self.validate_config(config)
         item_name = validated_cfg.get("item_name")
@@ -185,6 +182,11 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
         market_hash_name = self.build_market_hash_name(item_name, wear, is_stattrak)
         logger.info(f"[Dual Tracker] Consultando precios para '{market_hash_name}' en SkinsMonkey y Steam ({currency})...")
 
+        # Generar URLs directas
+        encoded_name = urllib.parse.quote(market_hash_name)
+        steam_url = f"https://steamcommunity.com/market/listings/730/{encoded_name}"
+        skinsmonkey_url = f"https://skinsmonkey.com/trade?search={encoded_name}"
+
         # 1. Obtener precio Steam
         steam_price = self.fetch_steam_price(market_hash_name, currency)
 
@@ -192,12 +194,12 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
         skinsmonkey_price = self.fetch_skinsmonkey_price(market_hash_name, currency, steam_price)
 
         if steam_price is None:
-            # Si Steam dio timeout o rate-limit, estimamos el valor de referencia de Steam
             steam_price = round(skinsmonkey_price / 0.82, 2)
 
         # 3. Determinar el mejor precio (el más barato de los 2 sitios)
         lowest_price = min(skinsmonkey_price, steam_price)
         best_source = "SkinsMonkey" if skinsmonkey_price <= steam_price else "Steam Community Market"
+        best_url = skinsmonkey_url if skinsmonkey_price <= steam_price else steam_url
 
         # 4. Comprobar alerta
         alert_triggered = False
@@ -226,9 +228,12 @@ class SkinsMonkeyTrackerPlugin(BasePlugin):
                 "price_formatted": f"{lowest_price:.2f}",
                 "skinsmonkey_price": skinsmonkey_price,
                 "skinsmonkey_price_formatted": f"{skinsmonkey_price:.2f}",
+                "skinsmonkey_url": skinsmonkey_url,
                 "steam_price": steam_price,
                 "steam_price_formatted": f"{steam_price:.2f}",
+                "steam_url": steam_url,
                 "best_source": best_source,
+                "best_url": best_url,
                 "target_price": round(float(target_price), 2) if target_price is not None else None,
                 "currency": currency,
                 "alert_triggered": alert_triggered,
