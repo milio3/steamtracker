@@ -1,109 +1,97 @@
 {% extends "base.html" %}
 
-{% block title %}{{ 'Editar' if script else 'Nuevo' }} Script - M3Script{% endblock %}
+{% block title %}{{ 'Editar Objeto' if script else 'Rastrear Nuevo Objeto' }} - Steam Market Tracker{% endblock %}
 
 {% block content %}
 <div class="max-w-2xl mx-auto space-y-6">
     <div>
-        <a href="{{ '/scripts/' ~ script.id if script else '/' }}" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition">&larr; Volver</a>
-        <h1 class="text-2xl font-black text-white mt-2">{{ 'Editar Script' if script else 'Crear Nuevo Script' }}</h1>
-        <p class="text-sm text-slate-400">{{ 'Modifica los parámetros y filtros del tracker.' if script else 'Configura un nuevo script o monitorizador automático.' }}</p>
+        <a href="{{ '/scripts/' ~ script.id if script else '/' }}" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition">&larr; Volver</a>
+        <h1 class="text-2xl font-black text-white mt-2">{{ 'Editar Parámetros' if script else 'Rastrear Nuevo Objeto en Steam Market' }}</h1>
+        <p class="text-sm text-slate-400">Pega el enlace oficial del objeto en Steam Community Market. Se verificará automáticamente su existencia antes de guardarlo.</p>
     </div>
 
+    {% if error %}
+    <div class="p-4 rounded-xl bg-rose-950/50 border border-rose-800 text-rose-300 text-sm flex items-start space-x-3">
+        <svg class="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div>
+            <strong class="font-bold block">No se pudo verificar el objeto:</strong>
+            <span>{{ error }}</span>
+        </div>
+    </div>
+    {% endif %}
+
     <form action="{{ '/web/scripts/' ~ script.id ~ '/edit' if script else '/web/scripts/create' }}" method="POST" class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6 shadow-sm">
-        <!-- Nombre y Descripción -->
+        <!-- Enlace Inequívoco de Steam -->
         <div class="space-y-4">
             <div>
-                <label for="name" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Nombre del Script *</label>
-                <input type="text" id="name" name="name" required value="{{ script.name if script else '' }}" placeholder="Ej: Tracker AWP Ice Coaled ST FN" 
-                       class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
+                <label for="steam_url" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                    Enlace del Objeto en Steam Community Market *
+                </label>
+                <input type="url" id="steam_url" name="steam_url" required 
+                       value="{{ (script.config.steam_url if script and script.config else '') or (form_data.steam_url if form_data else '') }}" 
+                       placeholder="https://steamcommunity.com/market/listings/730/StatTrak%E2%84%A2%20AWP%20%7C%20Ice%20Coaled%20(Factory%20New)" 
+                       class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-mono">
+                <span class="text-xs text-slate-500 mt-1 block">
+                    Copia y pega la URL directa de la barra de direcciones de Steam. Identifica de forma inequívoca el arma, skin, StatTrak y estado de desgaste.
+                </span>
             </div>
 
-            <div>
-                <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Descripción (Opcional)</label>
-                <input type="text" id="description" name="description" value="{{ script.description if script and script.description else '' }}" placeholder="Ej: StatTrak Factory New más barato" 
-                       class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-            </div>
-        </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="name" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Nombre Personalizado (Opcional)</label>
+                    <input type="text" id="name" name="name" 
+                           value="{{ (script.name if script else '') or (form_data.name if form_data else '') }}" 
+                           placeholder="Dejar vacío para usar el nombre de Steam" 
+                           class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                </div>
 
-        <!-- Tipo de Plugin y Cron -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <label for="plugin_type" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Tipo de Plugin *</label>
-                <select id="plugin_type" name="plugin_type" required {% if script %}disabled{% endif %}
-                        class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-                    {% for p_id, p_info in plugins.items() %}
-                        <option value="{{ p_id }}" {% if script and script.plugin_type == p_id %}selected{% endif %}>{{ p_info.name }}</option>
-                    {% endfor %}
-                </select>
-                {% if script %}
-                    <input type="hidden" name="plugin_type" value="{{ script.plugin_type }}">
-                {% endif %}
-            </div>
-
-            <div>
-                <label for="cron_expression" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Frecuencia Cron *</label>
-                <input type="text" id="cron_expression" name="cron_expression" value="{{ script.cron_expression if script else '*/30 * * * *' }}" required 
-                       class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm font-mono focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-                <span class="text-xs text-slate-500 mt-1 block">Ej: <code>*/15 * * * *</code> (cada 15 min), <code>0 * * * *</code> (cada hora)</span>
+                <div>
+                    <label for="description" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Notas / Descripción (Opcional)</label>
+                    <input type="text" id="description" name="description" 
+                           value="{{ (script.description if script and script.description else '') or (form_data.description if form_data else '') }}" 
+                           placeholder="Ej: Comprar para jugar en partida" 
+                           class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                </div>
             </div>
         </div>
 
-        <!-- Parámetros específicos del tracker -->
+        <!-- Frecuencia y Precio Objetivo -->
         <div class="border-t border-slate-800 pt-5 space-y-4">
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Filtros y Configuración del Objeto</h3>
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Monitorización y Alerta de Compra</h3>
 
-            <div>
-                <label for="cfg_item_name" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Arma y Skin *</label>
-                <input type="text" id="cfg_item_name" name="cfg_item_name" required value="{{ script.config.item_name if script and script.config else '' }}" placeholder="Ej: AWP | Ice Coaled (o AWP Ice Coaled)" 
-                       class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label for="cfg_wear" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Desgaste (Wear) *</label>
-                    <select id="cfg_wear" name="cfg_wear" required 
-                            class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-                        <option value="Factory New" {% if script and script.config and script.config.wear == 'Factory New' %}selected{% endif %}>Factory New (FN)</option>
-                        <option value="Minimal Wear" {% if script and script.config and script.config.wear == 'Minimal Wear' %}selected{% endif %}>Minimal Wear (MW)</option>
-                        <option value="Field-Tested" {% if script and script.config and script.config.wear == 'Field-Tested' %}selected{% endif %}>Field-Tested (FT)</option>
-                        <option value="Well-Worn" {% if script and script.config and script.config.wear == 'Well-Worn' %}selected{% endif %}>Well-Worn (WW)</option>
-                        <option value="Battle-Scarred" {% if script and script.config and script.config.wear == 'Battle-Scarred' %}selected{% endif %}>Battle-Scarred (BS)</option>
+                    <label for="target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Precio Objetivo (Alerta si es &le;)</label>
+                    <input type="number" step="0.01" id="target_price" name="target_price" 
+                           value="{{ (script.config.target_price if script and script.config and script.config.target_price else '') or (form_data.target_price if form_data and form_data.target_price else '') }}" 
+                           placeholder="Ej: 80.00" 
+                           class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                </div>
+
+                <div>
+                    <label for="currency" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Moneda Base</label>
+                    <select id="currency" name="currency" 
+                            class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                        <option value="USD" {% if (script and script.config and script.config.currency == 'USD') or (form_data and form_data.currency == 'USD') or not script %}selected{% endif %}>USD ($)</option>
+                        <option value="EUR" {% if (script and script.config and script.config.currency == 'EUR') or (form_data and form_data.currency == 'EUR') %}selected{% endif %}>EUR (€)</option>
                     </select>
                 </div>
 
-                <div class="flex items-center pt-5">
-                    <label class="relative flex items-center cursor-pointer space-x-3">
-                        <input type="checkbox" id="cfg_is_stattrak" name="cfg_is_stattrak" value="on" 
-                               {% if script and script.config and script.config.is_stattrak %}checked{% endif %}
-                               class="w-5 h-5 rounded border-slate-700 bg-slate-950 text-emerald-600 focus:ring-emerald-500 focus:ring-offset-slate-900">
-                        <span class="text-sm font-bold text-amber-400">¿Es versión StatTrak™?</span>
-                    </label>
+                <div>
+                    <label for="cron_expression" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Frecuencia de Consulta *</label>
+                    <input type="text" id="cron_expression" name="cron_expression" 
+                           value="{{ (script.cron_expression if script else '') or (form_data.cron_expression if form_data else '*/30 * * * *') }}" required 
+                           class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm font-mono focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
                 </div>
             </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="cfg_target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Precio Objetivo (Alerta si es &le;)</label>
-                    <input type="number" step="0.01" id="cfg_target_price" name="cfg_target_price" value="{{ script.config.target_price if script and script.config and script.config.target_price else '' }}" placeholder="Ej: 80.00" 
-                           class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-                </div>
-
-                <div>
-                    <label for="cfg_currency" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Moneda</label>
-                    <select id="cfg_currency" name="cfg_currency" 
-                            class="mt-1 block w-full rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500">
-                        <option value="EUR" {% if not script or (script.config and script.config.currency == 'EUR') %}selected{% endif %}>EUR (€)</option>
-                        <option value="USD" {% if script and script.config and script.config.currency == 'USD' %}selected{% endif %}>USD ($)</option>
-                    </select>
-                </div>
-            </div>
+            <span class="text-xs text-slate-500 block">Frecuencias comunes: <code>*/15 * * * *</code> (cada 15 min), <code>*/30 * * * *</code> (cada 30 min), <code>0 * * * *</code> (cada hora).</span>
         </div>
 
         <div class="pt-4 flex items-center justify-end space-x-3">
             <a href="{{ '/scripts/' ~ script.id if script else '/' }}" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition">Cancelar</a>
-            <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition">
-                {{ 'Guardar Cambios' if script else 'Crear Script' }}
+            <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition flex items-center">
+                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                {{ 'Guardar Cambios' if script else 'Verificar y Rastrear Objeto' }}
             </button>
         </div>
     </form>

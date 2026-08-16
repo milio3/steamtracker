@@ -37,64 +37,71 @@ def partial_scripts_list(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/scripts/new", response_class=HTMLResponse)
 def new_script_view(request: Request):
-    plugins = {p_id: p.metadata for p_id, p in registry.list_plugins().items()}
     return templates.TemplateResponse("script_form.html", {
         "request": request,
-        "plugins": plugins
+        "script": None
     })
 
 @router.post("/web/scripts/create")
 def create_script_from_form(
-    name: str = Form(...),
+    request: Request,
+    steam_url: str = Form(...),
+    name: Optional[str] = Form(None),
     description: Optional[str] = Form(None),
-    plugin_type: str = Form(...),
     cron_expression: str = Form("*/30 * * * *"),
-    cfg_item_name: str = Form(...),
-    cfg_wear: str = Form("Factory New"),
-    cfg_is_stattrak: Optional[str] = Form(None),
-    cfg_target_price: Optional[float] = Form(None),
-    cfg_currency: str = Form("EUR"),
+    target_price: Optional[float] = Form(None),
+    currency: str = Form("USD"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
-        "item_name": cfg_item_name,
-        "wear": cfg_wear,
-        "is_stattrak": True if cfg_is_stattrak in ["on", "true", "1", "True"] else False,
-        "target_price": cfg_target_price,
-        "currency": cfg_currency
+        "steam_url": steam_url.strip(),
+        "target_price": target_price,
+        "currency": currency
     }
 
-    script_in = ScriptCreate(
-        name=name,
-        description=description,
-        plugin_type=plugin_type,
-        cron_expression=cron_expression,
-        config=plugin_config
-    )
-    new_script = ScriptService.create_script(db, script_in)
-    return RedirectResponse(url=f"/scripts/{new_script.id}", status_code=303)
+    try:
+        script_in = ScriptCreate(
+            name=name.strip() if name and name.strip() else "Nuevo Objeto",
+            description=description.strip() if description else None,
+            plugin_type="skinsmonkey",
+            cron_expression=cron_expression,
+            config=plugin_config
+        )
+        new_script = ScriptService.create_script(db, script_in)
+        return RedirectResponse(url=f"/scripts/{new_script.id}", status_code=303)
+    except ValueError as e:
+        return templates.TemplateResponse("script_form.html", {
+            "request": request,
+            "error": str(e),
+            "form_data": {
+                "steam_url": steam_url,
+                "name": name,
+                "description": description,
+                "cron_expression": cron_expression,
+                "target_price": target_price,
+                "currency": currency
+            }
+        }, status_code=400)
 
 @router.get("/scripts/{script_id}", response_class=HTMLResponse)
 def script_detail_view(request: Request, script_id: int, db: Session = Depends(get_db)):
     script = ScriptService.get_script_by_id(db, script_id)
     if not script:
-        raise HTTPException(status_code=404, detail="Script no encontrado")
+        raise HTTPException(status_code=404, detail="Objeto no encontrado en la lista de seguimiento.")
 
     executions = ScriptService.get_executions_for_script(db, script_id, limit=30)
     latest_execution = executions[0] if executions else None
 
-    # Preparar series de datos para Chart.js (SkinsMonkey vs Steam)
+    # Preparar series de datos para Chart.js
     chart_data = []
     for exec in reversed(executions):
         if exec.result and isinstance(exec.result, dict) and "data" in exec.result:
             data = exec.result["data"]
-            sm_p = data.get("skinsmonkey_price") or data.get("price")
-            st_p = data.get("steam_price") or data.get("price")
-            if sm_p is not None:
+            price = data.get("lowest_price") or data.get("price")
+            if price is not None:
                 chart_data.append({
                     "date": exec.started_at.strftime("%d/%m %H:%M"),
-                    "price_sm": round(float(sm_p), 2),
-                    "price_steam": round(float(st_p), 2) if st_p else round(float(sm_p), 2)
+                    "price": round(float(price), 2)
                 })
 
     return templates.TemplateResponse("script_detail.html", {
@@ -109,43 +116,46 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
 def edit_script_view(request: Request, script_id: int, db: Session = Depends(get_db)):
     script = ScriptService.get_script_by_id(db, script_id)
     if not script:
-        raise HTTPException(status_code=404, detail="Script no encontrado")
-    plugins = {p_id: p.metadata for p_id, p in registry.list_plugins().items()}
+        raise HTTPException(status_code=404, detail="Objeto no encontrado")
     return templates.TemplateResponse("script_form.html", {
         "request": request,
-        "plugins": plugins,
         "script": script
     })
 
 @router.post("/web/scripts/{script_id}/edit")
 def update_script_from_form(
+    request: Request,
     script_id: int,
+    steam_url: str = Form(...),
     name: str = Form(...),
     description: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
-    cfg_item_name: str = Form(...),
-    cfg_wear: str = Form("Factory New"),
-    cfg_is_stattrak: Optional[str] = Form(None),
-    cfg_target_price: Optional[float] = Form(None),
-    cfg_currency: str = Form("EUR"),
+    target_price: Optional[float] = Form(None),
+    currency: str = Form("USD"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
-        "item_name": cfg_item_name,
-        "wear": cfg_wear,
-        "is_stattrak": True if cfg_is_stattrak in ["on", "true", "1", "True"] else False,
-        "target_price": cfg_target_price,
-        "currency": cfg_currency
+        "steam_url": steam_url.strip(),
+        "target_price": target_price,
+        "currency": currency
     }
 
-    script_update = ScriptUpdate(
-        name=name,
-        description=description,
-        cron_expression=cron_expression,
-        config=plugin_config
-    )
-    ScriptService.update_script(db, script_id, script_update)
-    return RedirectResponse(url=f"/scripts/{script_id}", status_code=303)
+    try:
+        script_update = ScriptUpdate(
+            name=name,
+            description=description,
+            cron_expression=cron_expression,
+            config=plugin_config
+        )
+        ScriptService.update_script(db, script_id, script_update)
+        return RedirectResponse(url=f"/scripts/{script_id}", status_code=303)
+    except ValueError as e:
+        script = ScriptService.get_script_by_id(db, script_id)
+        return templates.TemplateResponse("script_form.html", {
+            "request": request,
+            "script": script,
+            "error": str(e)
+        }, status_code=400)
 
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):

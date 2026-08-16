@@ -1,3 +1,3 @@
-from app.plugins.skinsmonkey.plugin import SkinsMonkeyTrackerPlugin
+from app.plugins.skinsmonkey.plugin import SteamMarketTrackerPlugin
 
-__all__ = ["SkinsMonkeyTrackerPlugin"]
+__all__ = ["SteamMarketTrackerPlugin"]

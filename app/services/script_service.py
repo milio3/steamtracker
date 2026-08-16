@@ -7,6 +7,7 @@ from app.models.execution import Execution
 from app.schemas.script import ScriptCreate, ScriptUpdate
 from app.plugins.registry import registry
 from app.worker.runner import compute_next_run
+from app.services.steam_market import verify_steam_market_item
 
 class ScriptService:
 
@@ -20,21 +21,36 @@ class ScriptService:
 
     @staticmethod
     def create_script(db: Session, script_in: ScriptCreate) -> Script:
-        plugin = registry.get(script_in.plugin_type)
-        if not plugin:
-            raise ValueError(f"Plugin '{script_in.plugin_type}' no soportado.")
+        # Verificar que el objeto existe en Steam Community Market antes de añadirlo a la lista
+        steam_url = script_in.config.get("steam_url")
+        if not steam_url:
+            raise ValueError("Debes proporcionar el enlace del objeto en Steam Community Market.")
 
-        # Validar configuración con el modelo Pydantic del plugin
-        validated_config = plugin.validate_config(script_in.config)
+        currency = script_in.config.get("currency", "USD")
+        verification = verify_steam_market_item(steam_url, currency=currency)
+        if not verification.get("exists"):
+            raise ValueError(f"El objeto no pudo ser verificado en Steam Market: {verification.get('error', 'Enlace no válido.')}")
+
+        # Enriquecer la configuración con los datos canónicos verificados
+        enriched_config = dict(script_in.config)
+        enriched_config["market_hash_name"] = verification.get("market_hash_name")
+        enriched_config["appid"] = verification.get("appid", 730)
+        enriched_config["item_icon_url"] = verification.get("item_icon_url")
+        enriched_config["steam_url"] = verification.get("market_url", steam_url)
+
+        # Si el usuario no especificó nombre o dejó uno por defecto, usar el título oficial verificado
+        name = script_in.name.strip()
+        if not name or name.lower() in ["nuevo objeto", "steam item", ""]:
+            name = verification.get("item_title", verification.get("market_hash_name"))
 
         db_script = Script(
-            name=script_in.name,
-            description=script_in.description,
+            name=name,
+            description=script_in.description or f"Tracking Steam Market ({verification.get('market_hash_name')})",
             plugin_type=script_in.plugin_type,
             cron_expression=script_in.cron_expression,
-            config=validated_config,
-            state=ScriptState.INACTIVE,
-            next_run_at=None
+            config=enriched_config,
+            state=ScriptState.ACTIVE, # Por defecto activo en la lista de deseos
+            next_run_at=compute_next_run(script_in.cron_expression)
         )
         db.add(db_script)
         db.commit()
@@ -50,9 +66,15 @@ class ScriptService:
         update_data = script_in.model_dump(exclude_unset=True)
 
         if "config" in update_data and update_data["config"] is not None:
-            plugin = registry.get(db_script.plugin_type)
-            if plugin:
-                update_data["config"] = plugin.validate_config(update_data["config"])
+            steam_url = update_data["config"].get("steam_url")
+            if steam_url:
+                currency = update_data["config"].get("currency", "USD")
+                verification = verify_steam_market_item(steam_url, currency=currency)
+                if not verification.get("exists"):
+                    raise ValueError(f"Error al verificar en Steam Market: {verification.get('error')}")
+                update_data["config"]["market_hash_name"] = verification.get("market_hash_name")
+                update_data["config"]["item_icon_url"] = verification.get("item_icon_url")
+                update_data["config"]["steam_url"] = verification.get("market_url", steam_url)
 
         if "cron_expression" in update_data and update_data["cron_expression"]:
             if db_script.state == ScriptState.ACTIVE:
@@ -61,7 +83,7 @@ class ScriptService:
         for field, value in update_data.items():
             setattr(db_script, field, value)
 
-        db_script.updated_at = datetime.datetime.utcnow()
+        db_script.updated_at = datetime.datetime.now(datetime.timezone.utc)
         db.commit()
         db.refresh(db_script)
         return db_script

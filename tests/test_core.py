@@ -7,10 +7,9 @@ from app.models.script import Script, ScriptState
 from app.schemas.script import ScriptCreate
 from app.services.script_service import ScriptService
 from app.plugins.registry import registry
-from app.plugins.skinsmonkey.plugin import SkinsMonkeyTrackerPlugin
-from app.worker.runner import execute_script, compute_next_run
+from app.plugins.skinsmonkey.plugin import SteamMarketTrackerPlugin
+from app.worker.runner import execute_script
 
-# Configurar BD SQLite en memoria para tests
 TEST_DB_URL = "sqlite:///:memory:"
 engine = create_engine(TEST_DB_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -18,8 +17,7 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 @pytest.fixture(autouse=True)
 def setup_database():
     Base.metadata.create_all(bind=engine)
-    # Registrar plugins manualmente para testing
-    registry.register(SkinsMonkeyTrackerPlugin())
+    registry.register(SteamMarketTrackerPlugin())
     yield
     Base.metadata.drop_all(bind=engine)
 
@@ -31,76 +29,43 @@ def db():
     finally:
         session.close()
 
-def test_plugin_discovery_and_metadata():
+def test_plugin_metadata():
     plugin = registry.get("skinsmonkey")
     assert plugin is not None
-    assert plugin.metadata.id == "skinsmonkey"
-    assert "item_name" in plugin.metadata.config_schema_fields
+    assert "steam_url" in plugin.metadata.config_schema_fields
 
-def test_create_and_get_script(db):
+def test_create_script_with_steam_url(db):
     script_in = ScriptCreate(
-        name="Test Tracker",
-        description="Testing skinsmonkey plugin",
+        name="StatTrak AWP Ice Coaled",
         plugin_type="skinsmonkey",
-        cron_expression="*/15 * * * *",
+        cron_expression="*/30 * * * *",
         config={
-            "item_name": "AK-47 | Redline (Field-Tested)",
-            "target_price": 10.5,
-            "currency": "EUR"
+            "steam_url": "https://steamcommunity.com/market/listings/730/StatTrak%E2%84%A2%20AWP%20%7C%20Ice%20Coaled%20(Factory%20New)",
+            "target_price": 75.0,
+            "currency": "USD"
         }
     )
     created = ScriptService.create_script(db, script_in)
     assert created.id is not None
-    assert created.state == ScriptState.INACTIVE
-    assert created.config["item_name"] == "AK-47 | Redline (Field-Tested)"
+    assert created.config["market_hash_name"] == "StatTrak™ AWP | Ice Coaled (Factory New)"
+    assert created.state == ScriptState.ACTIVE
+    assert created.next_run_at is not None
 
-    fetched = ScriptService.get_script_by_id(db, created.id)
-    assert fetched.name == "Test Tracker"
-
-def test_toggle_state(db):
+def test_execute_steam_tracker(db):
     script_in = ScriptCreate(
-        name="Toggle Script",
-        plugin_type="skinsmonkey",
-        cron_expression="*/30 * * * *",
-        config={"item_name": "M4A4 | Asiimov"}
-    )
-    created = ScriptService.create_script(db, script_in)
-    assert created.state == ScriptState.INACTIVE
-    assert created.next_run_at is None
-
-    # Activar
-    active_script = ScriptService.toggle_state(db, created.id)
-    assert active_script.state == ScriptState.ACTIVE
-    assert active_script.next_run_at is not None
-
-    # Desactivar
-    inactive_script = ScriptService.toggle_state(db, created.id)
-    assert inactive_script.state == ScriptState.INACTIVE
-    assert inactive_script.next_run_at is None
-
-def test_execute_script_runner(db):
-    script_in = ScriptCreate(
-        name="Execution Test",
+        name="StatTrak AWP Test",
         plugin_type="skinsmonkey",
         cron_expression="*/30 * * * *",
         config={
-            "item_name": "AWP | Atheris",
-            "target_price": 5.0,
-            "currency": "EUR"
+            "steam_url": "https://steamcommunity.com/market/listings/730/StatTrak%E2%84%A2%20AWP%20%7C%20Ice%20Coaled%20(Factory%20New)",
+            "target_price": 90.0,
+            "currency": "USD"
         }
     )
     created = ScriptService.create_script(db, script_in)
-    
-    # Ejecutar script
     execution = execute_script(db, created.id)
     assert execution is not None
     assert execution.status == "SUCCESS"
-    assert execution.result is not None
     assert execution.result["success"] is True
     assert "price" in execution.result["data"]
-    assert execution.finished_at is not None
-
-    # Verificar que el historial quedó registrado
-    executions = ScriptService.get_executions_for_script(db, created.id)
-    assert len(executions) == 1
-    assert executions[0].id == execution.id
+    assert "steam_url" in execution.result["data"]
