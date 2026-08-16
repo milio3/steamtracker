@@ -29,10 +29,10 @@ def index_view(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/partials/scripts-list", response_class=HTMLResponse)
 def partial_scripts_list(request: Request, db: Session = Depends(get_db)):
-    scripts = ScriptService.get_all_scripts(db)
+    metrics = ScriptService.get_dashboard_metrics(db)
     return templates.TemplateResponse("components/scripts_list_table.html", {
         "request": request,
-        "scripts": scripts
+        "metrics": metrics
     })
 
 @router.get("/scripts/new", response_class=HTMLResponse)
@@ -160,10 +160,10 @@ def update_script_from_form(
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):
     ScriptService.toggle_state(db, script_id)
-    scripts = ScriptService.get_all_scripts(db)
+    metrics = ScriptService.get_dashboard_metrics(db)
     return templates.TemplateResponse("components/scripts_list_table.html", {
         "request": request,
-        "scripts": scripts
+        "metrics": metrics
     })
 
 @router.post("/web/scripts/{script_id}/delete")

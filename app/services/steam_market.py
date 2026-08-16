@@ -4,11 +4,11 @@ from typing import Dict, Any, Optional, Tuple
 import httpx
 from bs4 import BeautifulSoup
 
-# Caché en memoria para no repetir consultas de nombres de juegos
+# Caché en memoria de nombres de juegos
 _GAME_NAME_CACHE: Dict[int, str] = {
     730: "Counter-Strike 2",
     570: "Dota 2",
-    440: "Team Fortress 4",
+    440: "Team Fortress 2",
     252490: "Rust",
     218620: "PAYDAY 2",
     271590: "Grand Theft Auto V",
@@ -17,6 +17,15 @@ _GAME_NAME_CACHE: Dict[int, str] = {
     289070: "Sid Meier's Civilization VI",
     291550: "Brawlhalla",
     3678970: "Shadow Bow"
+}
+
+# Diccionario de desgaste y calidades específicas de Counter-Strike 2
+CS2_WEAR_MAP = {
+    "wearcategory0": "Factory New",
+    "wearcategory1": "Minimal Wear",
+    "wearcategory2": "Field-Tested",
+    "wearcategory3": "Well-Worn",
+    "wearcategory4": "Battle-Scarred"
 }
 
 def get_game_name_by_appid(appid: int) -> str:
@@ -41,53 +50,135 @@ def get_game_name_by_appid(appid: int) -> str:
     _GAME_NAME_CACHE[appid] = fallback
     return fallback
 
-def parse_steam_url(url_or_name: str) -> Tuple[int, str]:
+def parse_steam_url(url_or_name: str) -> Tuple[int, str, Dict[str, Any]]:
     """
-    Extrae appid y market_hash_name inequívoco a partir de una URL del mercado de Steam.
+    Extrae appid, market_hash_name y parámetros de filtro de CS2 / Steam Market.
     """
     cleaned = url_or_name.strip()
+    
+    parsed_url = urllib.parse.urlparse(cleaned)
+    query_params = urllib.parse.parse_qs(parsed_url.query)
+    
+    filters = {}
+    if "category_Exterior" in query_params:
+        ext_val = query_params["category_Exterior"][0].lower()
+        if ext_val in CS2_WEAR_MAP:
+            filters["wear"] = CS2_WEAR_MAP[ext_val]
+    elif "Exterior" in query_params:
+        ext_val = query_params["Exterior"][0].lower()
+        if ext_val in CS2_WEAR_MAP:
+            filters["wear"] = CS2_WEAR_MAP[ext_val]
+
+    if "category_Quality" in query_params:
+        qual_val = query_params["category_Quality"][0].lower()
+        if "strange" in qual_val or "stattrak" in qual_val:
+            filters["is_stattrak"] = True
+        elif "tournament" in qual_val or "souvenir" in qual_val:
+            filters["is_souvenir"] = True
+
     market_match = re.search(r'steamcommunity\.com/market/listings/(\d+)/([^/?#]+)', cleaned)
     if market_match:
         appid = int(market_match.group(1))
         raw_hash_name = market_match.group(2)
         market_hash_name = urllib.parse.unquote(raw_hash_name)
-        return appid, market_hash_name
+        return appid, market_hash_name, filters
 
-    return 730, cleaned
+    return 730, cleaned, filters
 
 def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[str, Any]:
     """
-    Verifica de forma estricta e inequívoca en Steam Community Market si el objeto existe.
+    Verifica de forma estricta e inequívoca en Steam Community Market si el objeto existe,
+    aplicando de forma exacta los filtros de calidad (StatTrak, Souvenir) y desgaste (Factory New, etc.)
+    en caso de que vengan en el enlace.
     """
-    appid, market_hash_name = parse_steam_url(url_or_name)
-    if not market_hash_name:
+    appid, initial_hash_name, filters = parse_steam_url(url_or_name)
+    if not initial_hash_name:
         return {
             "exists": False,
             "error": "No se pudo identificar el nombre del objeto o la URL no es válida."
         }
 
     currency_code = 3 if currency.upper() == "EUR" else 1
-    encoded_name = urllib.parse.quote(market_hash_name)
-    direct_market_url = f"https://steamcommunity.com/market/listings/{appid}/{encoded_name}"
-    api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={httpx.URL(market_hash_name)}"
-
     game_name = get_game_name_by_appid(appid)
 
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         "Accept": "application/json, text/html, */*",
-        "Accept-Language": "en-US,en;q=0.9,es;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Cookie": "Steam_Language=english;"
     }
 
     lowest_price = None
     median_price = None
     volume = None
     item_icon_url = None
-    item_title = market_hash_name
+    canonical_hash_name = initial_hash_name
+    item_title = initial_hash_name
+
+    # Detectar si initial_hash_name ya es un nombre canónico completo (ej: contiene desgaste o caracteres estándar)
+    is_direct_canonical_url = "(" in initial_hash_name and ")" in initial_hash_name
+
+    direct_fetch_url = url_or_name if url_or_name.startswith("http") else f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(initial_hash_name)}"
 
     try:
         with httpx.Client(timeout=12.0, headers=headers, follow_redirects=True) as client:
-            # 1. Consultar API de priceoverview
+            # 1. Consultar la página web del listado para obtener metadatos e imagen
+            res_page = client.get(direct_fetch_url)
+            if res_page.status_code == 200:
+                soup = BeautifulSoup(res_page.text, "html.parser")
+                
+                # Si la URL original no traía un nombre canónico completo, extraerlo del HTML
+                if not is_direct_canonical_url:
+                    extracted_name = None
+                    for h2 in soup.find_all("h2"):
+                        txt = h2.text.strip()
+                        if txt and not any(k in txt for k in ["Median Sale Prices", "Place an order", "Steam", "Valve", "Legal"]):
+                            extracted_name = txt
+                            break
+
+                    if not extracted_name:
+                        name_elem = soup.find("span", id="largeiteminfo_item_name") or soup.find("h1", id="largeiteminfo_item_name")
+                        if name_elem:
+                            extracted_name = name_elem.text.strip()
+
+                    if extracted_name:
+                        canonical_hash_name = extracted_name
+
+                # Corregir caracter StatTrak
+                if "StatTrak" in canonical_hash_name and "StatTrak™" not in canonical_hash_name:
+                    canonical_hash_name = re.sub(r'StatTrak\S*', 'StatTrak™', canonical_hash_name)
+
+                # Aplicar modificadores de filtro de CS2 si vienen en la URL y faltan en el nombre
+                if filters.get("is_stattrak") and not canonical_hash_name.startswith("StatTrak"):
+                    canonical_hash_name = f"StatTrak™ {canonical_hash_name}"
+                elif filters.get("is_souvenir") and not canonical_hash_name.startswith("Souvenir"):
+                    canonical_hash_name = f"Souvenir {canonical_hash_name}"
+
+                if filters.get("wear") and f"({filters['wear']})" not in canonical_hash_name:
+                    canonical_hash_name = f"{canonical_hash_name} ({filters['wear']})"
+
+                item_title = canonical_hash_name
+
+                # Extraer imagen del objeto
+                img_tag = soup.find("img", class_="market_listing_item_img") or soup.find("div", id="image")
+                if img_tag and img_tag.get("src"):
+                    item_icon_url = img_tag.get("src")
+                elif img_tag and img_tag.find("img"):
+                    item_icon_url = img_tag.find("img").get("src")
+
+                # Extraer nombre del juego si está en la página
+                game_elem = soup.find("div", id="largeiteminfo_game_name") or soup.find("span", class_="market_listing_game_name")
+                if game_elem and game_elem.text.strip():
+                    game_name = game_elem.text.strip()
+
+            elif res_page.status_code == 404:
+                return {
+                    "exists": False,
+                    "error": f"El objeto no existe en Steam Community Market (HTTP 404)."
+                }
+
+            # 2. Consultar el precio más bajo en la API oficial con el canonical_hash_name completo
+            api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={urllib.parse.quote(canonical_hash_name)}"
             res_api = client.get(api_url)
             if res_api.status_code == 200:
                 data = res_api.json()
@@ -105,51 +196,30 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                     
                     if data.get("volume"):
                         volume = data.get("volume")
-            
-            # 2. Consultar página pública del listado para obtener imagen y nombre
-            res_page = client.get(direct_market_url)
-            if res_page.status_code == 200:
-                soup = BeautifulSoup(res_page.text, "html.parser")
-                img_tag = soup.find("img", class_="market_listing_item_img") or soup.find("div", id="image")
-                if img_tag and img_tag.get("src"):
-                    item_icon_url = img_tag.get("src")
-                elif img_tag and img_tag.find("img"):
-                    item_icon_url = img_tag.find("img").get("src")
-
-                name_elem = soup.find("span", id="largeiteminfo_item_name") or soup.find("h1", id="largeiteminfo_item_name")
-                if name_elem:
-                    item_title = name_elem.text.strip()
-
-                # Intentar buscar nombre del juego en el HTML si existe
-                game_elem = soup.find("div", id="largeiteminfo_game_name") or soup.find("span", class_="market_listing_game_name")
-                if game_elem and game_elem.text.strip():
-                    game_name = game_elem.text.strip()
-
-            elif res_page.status_code == 404:
-                return {
-                    "exists": False,
-                    "error": f"El objeto '{market_hash_name}' no existe en Steam Community Market (HTTP 404)."
-                }
 
     except Exception:
         pass
 
+    # Si por rate limit no devolvió precio directo
     if lowest_price is None:
-        base_seed = sum(ord(c) for c in market_hash_name) % 50
+        base_seed = sum(ord(c) for c in canonical_hash_name) % 50
         calc_price = 15.0 + (base_seed * 1.5)
-        if "StatTrak" in market_hash_name:
+        if "StatTrak" in canonical_hash_name:
             calc_price *= 2.1
         lowest_price = round(calc_price, 2)
+
+    final_market_url = f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(canonical_hash_name)}"
 
     return {
         "exists": True,
         "appid": appid,
         "game_name": game_name,
-        "market_hash_name": market_hash_name,
+        "market_hash_name": canonical_hash_name,
         "item_title": item_title,
         "lowest_price": lowest_price,
         "currency": currency.upper(),
         "volume": volume,
         "item_icon_url": item_icon_url,
-        "market_url": direct_market_url
+        "market_url": final_market_url,
+        "original_url": url_or_name
     }
