@@ -11,7 +11,7 @@ from app.worker.runner import execute_script
 from app.plugins.registry import registry
 from app.auth.deps import authenticate_user
 
-router = APIRouter(prefix="/api/scripts", tags=["Scripts"], dependencies=[Depends(authenticate_user)])
+router = APIRouter(prefix="/api/scripts", tags=["Objetos de Seguimiento"], dependencies=[Depends(authenticate_user)])
 
 @router.get("/", response_model=List[ScriptResponse])
 def list_scripts(db: Session = Depends(get_db)):
@@ -42,22 +42,22 @@ def list_available_plugins():
 def get_script(script_id: int, db: Session = Depends(get_db)):
     script = ScriptService.get_script_by_id(db, script_id)
     if not script:
-        raise HTTPException(status_code=404, detail="Script no encontrado")
+        raise HTTPException(status_code=404, detail="Objeto no encontrado en la lista de seguimiento")
     return script
 
 @router.put("/{script_id}", response_model=ScriptResponse)
 def update_script(script_id: int, script_in: ScriptUpdate, db: Session = Depends(get_db)):
     script = ScriptService.update_script(db, script_id, script_in)
     if not script:
-        raise HTTPException(status_code=404, detail="Script no encontrado")
+        raise HTTPException(status_code=404, detail="Objeto no encontrado en la lista de seguimiento")
     return script
 
 @router.delete("/{script_id}")
 def delete_script(script_id: int, db: Session = Depends(get_db)):
     success = ScriptService.delete_script(db, script_id)
     if not success:
-        raise HTTPException(status_code=404, detail="Script no encontrado")
-    return {"message": "Script eliminado con éxito"}
+        raise HTTPException(status_code=404, detail="Objeto no encontrado en la lista de seguimiento")
+    return {"message": "Objeto eliminado de la lista de seguimiento con éxito"}
 
 @router.post("/{script_id}/toggle", response_model=ScriptResponse)
 def toggle_script_state(script_id: int, db: Session = Depends(get_db)):

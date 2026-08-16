@@ -32,8 +32,8 @@ async def lifespan(app: FastAPI):
     logger.info("Apagando M3Script...")
 
 app = FastAPI(
-    title="M3Script Platform",
-    description="Plataforma modular self-hosted para gestión de scripts y trackers en Raspberry Pi 4",
+    title="SteamTracker API",
+    description="Plataforma modular self-hosted para monitorización de precios en Steam Community Market",
     version="1.0.0",
     lifespan=lifespan
 )
