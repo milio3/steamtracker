@@ -72,8 +72,8 @@ steamtracker/
 ### 1. Clonar el repositorio y configurar variables de entorno
 
 ```bash
-git clone https://github.com/milio3/m3script.git
-cd m3script
+git clone https://github.com/milio3/steamtracker.git
+cd steamtracker
 cp .env.example .env
 ```
 
