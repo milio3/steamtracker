@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     AUTH_PASSWORD: str = "admin"
     
     # Base de datos
-    DATABASE_URL: str = f"sqlite:///{BASE_DIR / 'data' / 'm3script.db'}"
+    DATABASE_URL: str = f"sqlite:///{BASE_DIR / 'data' / 'steamtracker.db'}"
     
     # Servidor
     HOST: str = "0.0.0.0"

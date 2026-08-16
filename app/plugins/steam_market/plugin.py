@@ -2,7 +2,7 @@ import datetime
 import logging
 from typing import Dict, Any, Type
 from app.plugins.base import BasePlugin, PluginMetadata
-from app.plugins.skinsmonkey.schemas import SteamMarketConfig
+from app.plugins.steam_market.schemas import SteamMarketConfig
 from app.services.steam_market import verify_steam_market_item
 
 logger = logging.getLogger(__name__)
@@ -15,11 +15,11 @@ class SteamMarketTrackerPlugin(BasePlugin):
     @property
     def metadata(self) -> PluginMetadata:
         return PluginMetadata(
-            id="skinsmonkey",
+            id="steam_market",
             name="Steam Community Market Tracker",
             description="Rastrea y monitoriza el precio más bajo disponible en Steam Community Market mediante su enlace directo.",
-            version="3.1.0",
-            author="M3Script Team",
+            version="1.0.0",
+            author="SteamTracker Team",
             config_schema_fields={
                 "steam_url": {
                     "label": "Enlace del Objeto en Steam Market *",

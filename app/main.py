@@ -14,12 +14,12 @@ logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
-logger = logging.getLogger("m3script.api")
+logger = logging.getLogger("steamtracker.api")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Inicialización en el arranque
-    logger.info("Iniciando M3Script API & Web...")
+    logger.info("Iniciando SteamTracker API & Web...")
     # Crear tablas en SQLite si no existen y auto-migrar columnas
     Base.metadata.create_all(bind=engine)
     from app.database.session import auto_migrate_db
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
     logger.info(f"Plugins registrados: {list(registry.list_plugins().keys())}")
     yield
     # Limpieza en el apagado
-    logger.info("Apagando M3Script...")
+    logger.info("Apagando SteamTracker...")
 
 app = FastAPI(
     title="SteamTracker API",

@@ -3,17 +3,17 @@ from typing import Dict, Any, Type
 from pydantic import BaseModel
 
 class PluginMetadata(BaseModel):
-    id: str  # ej: "skinsmonkey"
-    name: str  # ej: "SkinsMonkey CS2 Price Tracker"
+    id: str  # ej: "steam_market"
+    name: str  # ej: "Steam Community Market Tracker"
     description: str
     version: str = "1.0.0"
-    author: str = "M3Script"
+    author: str = "SteamTracker"
     config_schema_fields: Dict[str, Dict[str, Any]] = {}
 
 class BasePlugin(ABC):
     """
-    Clase base abstracta para todos los plugins de M3Script.
-    Cada script nuevo debe heredar de esta clase e implementar sus métodos.
+    Clase base abstracta para todos los plugins de SteamTracker.
+    Cada plugin nuevo debe heredar de esta clase e implementar sus métodos.
     """
 
     @property

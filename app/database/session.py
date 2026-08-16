@@ -58,6 +58,11 @@ def auto_migrate_db():
                 if "trigger_type" not in cols_exec:
                     conn.exec_driver_sql("ALTER TABLE executions ADD COLUMN trigger_type VARCHAR(20) DEFAULT 'MANUAL' NOT NULL")
                     conn.commit()
+
+            # Normalizar plugin_type a steam_market
+            if res:
+                conn.exec_driver_sql("UPDATE scripts SET plugin_type='steam_market' WHERE plugin_type='skinsmonkey'")
+                conn.commit()
     except Exception:
         pass
 

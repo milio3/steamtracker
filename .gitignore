@@ -38,10 +38,10 @@ data/
 *.db
 *.sqlite
 *.sqlite3
-m3script.db
-m3script.db-journal
-m3script.db-wal
-m3script.db-shm
+steamtracker.db
+steamtracker.db-journal
+steamtracker.db-wal
+steamtracker.db-shm
 
 # IDE / Editor
 .vscode/

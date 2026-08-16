@@ -13,7 +13,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] (Worker) %(message)s"
 )
-logger = logging.getLogger("m3script.worker")
+logger = logging.getLogger("steamtracker.worker")
 
 def check_and_run_scheduled_scripts():
     """
@@ -53,7 +53,7 @@ def check_and_run_scheduled_scripts():
 
 def start_worker():
     """Punto de entrada del proceso Worker"""
-    logger.info("Iniciando M3Script Worker...")
+    logger.info("Iniciando SteamTracker Worker...")
     
     # Asegurar que las tablas existan
     Base.metadata.create_all(bind=engine)

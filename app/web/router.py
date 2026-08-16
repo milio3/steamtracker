@@ -94,7 +94,7 @@ def create_script_from_form(
         script_in = ScriptCreate(
             name=name.strip() if name and name.strip() else "Nuevo Objeto",
             category=category.strip() if category and category.strip() else "Sin categorizar",
-            plugin_type="skinsmonkey",
+            plugin_type="steam_market",
             cron_expression=cron_expression,
             config=plugin_config
         )

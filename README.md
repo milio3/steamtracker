@@ -1,4 +1,4 @@
-# SteamTracker 🎯 (M3Script)
+# SteamTracker 🎯
 
 Plataforma web self-hosted ligera, moderna y extensible diseñada para el **seguimiento, monitorización y búsqueda automática del precio más bajo** de objetos en **Steam Community Market** (CS2, Dota 2, Rust, TF2 y cualquier juego de Steam).
 
@@ -42,7 +42,7 @@ Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4** m
 ## 🏗️ Estructura del Proyecto
 
 ```text
-m3script/
+steamtracker/
 ├── app/
 │   ├── api/                  # Endpoints REST de la API (/api/scripts, /api/categories)
 │   ├── auth/                 # Autenticación Básica HTTP
@@ -56,7 +56,7 @@ m3script/
 │   └── plugins/              # Arquitectura extensible de plugins de rastreo
 │       ├── base.py           # Interfaz BasePlugin y PluginMetadata
 │       ├── registry.py       # Registro y autodescubrimiento dinámico
-│       └── skinsmonkey/      # Plugin rastreador de Steam Community Market
+│       └── steam_market/     # Plugin rastreador de Steam Community Market
 ├── tests/                    # Tests unitarios con Pytest
 ├── Dockerfile.web            # Imagen Docker para el servidor Web y la API
 ├── Dockerfile.worker         # Imagen Docker para el Worker de comprobación automática
