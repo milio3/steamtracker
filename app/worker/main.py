@@ -22,7 +22,7 @@ def check_and_run_scheduled_scripts():
     """
     db: Session = SessionLocal()
     try:
-        now = datetime.datetime.utcnow()
+        now = datetime.datetime.now()
         # Buscar scripts activos listos para ejecutar
         scripts_to_run = db.query(Script).filter(
             Script.state == ScriptState.ACTIVE,
@@ -33,7 +33,7 @@ def check_and_run_scheduled_scripts():
         for s in scripts_to_run:
             logger.info(f"Disparando ejecución programada para el script '{s.name}' (ID: {s.id})")
             try:
-                execute_script(db, s.id)
+                execute_script(db, s.id, trigger_type="AUTO")
             except Exception as e:
                 logger.error(f"Error ejecutando script programado {s.id}: {e}", exc_info=True)
 

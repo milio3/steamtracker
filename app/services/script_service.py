@@ -291,7 +291,7 @@ class ScriptService:
         inactive_scripts = sum(1 for s in scripts if s.state == ScriptState.INACTIVE)
         error_scripts = sum(1 for s in scripts if s.state == ScriptState.ERROR)
 
-        recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(20).all()
+        recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(10).all()
         
         # Mapeo de colores y categorías
         cats_data = ScriptService.get_all_categories_data(db)

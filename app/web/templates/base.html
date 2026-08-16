@@ -73,25 +73,25 @@
                     <span>Steam<span class="text-sky-400">Tracker</span></span>
                 </a>
 
-                <!-- Mini Estadísticas Integradas en Navbar -->
+                <!-- Mini Estadísticas Integradas en Navbar con Espaciado Cómodo -->
                 {% if metrics %}
-                <div class="hidden md:flex items-center space-x-3 text-xs border-l border-slate-800 pl-4 py-1">
+                <div class="hidden md:flex items-center space-x-3.5 text-xs border-l border-slate-800 pl-5 py-1">
                     <span class="flex items-center text-slate-300">
-                        <strong class="text-white mr-1">{{ metrics.total_scripts }}</strong> objetos
+                        <strong class="text-white mr-1.5 font-bold">{{ metrics.total_scripts }}</strong> objetos
                     </span>
                     <span class="text-slate-600">&bull;</span>
                     <span class="flex items-center text-emerald-400">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5"></span>
-                        <strong>{{ metrics.active_scripts }}</strong> activos
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-2"></span>
+                        <strong class="mr-1.5 font-bold">{{ metrics.active_scripts }}</strong> activos
                     </span>
                     <span class="text-slate-600">&bull;</span>
                     <span class="flex items-center text-slate-400">
-                        <strong>{{ metrics.inactive_scripts }}</strong> pausados
+                        <strong class="text-slate-300 mr-1.5 font-bold">{{ metrics.inactive_scripts }}</strong> pausados
                     </span>
                     {% if metrics.error_scripts > 0 %}
                     <span class="text-slate-600">&bull;</span>
                     <span class="flex items-center text-rose-400">
-                        <strong>{{ metrics.error_scripts }}</strong> alertas
+                        <strong class="mr-1.5 font-bold">{{ metrics.error_scripts }}</strong> alertas
                     </span>
                     {% endif %}
                 </div>

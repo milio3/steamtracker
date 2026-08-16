@@ -2,12 +2,11 @@
     <!-- Encabezado Único Superior Global (Sin repetir por categoría) -->
     <div class="bg-slate-950/80 border-b border-slate-800/80 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
         <div class="grid grid-cols-12 px-6 py-2.5 items-center">
-            <div class="col-span-1 text-center">ESTADO</div>
-            <div class="col-span-4 pl-3">OBJETO</div>
+            <div class="col-span-5 pl-2">OBJETO</div>
             <div class="col-span-2 text-center">PRECIO ACTUAL</div>
             <div class="col-span-2 text-center">FRECUENCIA</div>
             <div class="col-span-2 text-center">PRÓXIMA CONSULTA</div>
-            <div class="col-span-1 text-right">ACCIÓN</div>
+            <div class="col-span-1 text-center">ESTADO</div>
         </div>
     </div>
 
@@ -39,34 +38,39 @@
                      data-script-id="{{ script.id }}"
                      data-current-category="{{ cat_name }}">
                     
-                    <!-- Toggle ON / OFF -->
-                    <div class="col-span-1 text-center">
-                        <button 
-                            hx-post="/web/scripts/{{ script.id }}/toggle" 
-                            class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-bold border transition {% if is_active %}bg-emerald-950/80 hover:bg-emerald-900 border-emerald-700 text-emerald-400{% else %}bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-400{% endif %}"
-                            title="{{ 'Pausar monitorización' if is_active else 'Activar monitorización' }}">
-                            <span class="w-1.5 h-1.5 rounded-full {% if is_active %}bg-emerald-400 animate-pulse{% else %}bg-slate-500{% endif %}"></span>
-                            <span>{{ 'ON' if is_active else 'OFF' }}</span>
-                        </button>
-                    </div>
-
-                    <!-- Objeto -->
-                    <div class="col-span-4 pl-3 flex items-center space-x-3 truncate">
+                    <!-- Objeto con Arrastrador a la izquierda del todo y botón Comprobar a la derecha del nombre -->
+                    <div class="col-span-5 flex items-center space-x-2.5 truncate">
+                        <!-- 1. Arrastrador a la izquierda del todo -->
                         <span class="text-slate-600 hover:text-slate-400 cursor-grab drag-handle flex-shrink-0" title="Arrastrar para mover de categoría">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
                         </span>
+                        
+                        <!-- Icono del objeto -->
                         {% if script.config and script.config.item_icon_url %}
                             <img src="{{ script.config.item_icon_url }}" class="w-8 h-8 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
                         {% endif %}
-                        <div class="truncate">
-                            <a href="/scripts/{{ script.id }}" class="font-semibold text-white hover:text-sky-400 text-xs transition block truncate" title="Ver detalles y evolución histórica">
-                                {{ script.name }}
-                            </a>
-                            {% if target_p is not none %}
-                                <div class="text-[10px] text-slate-400 mt-0.5">
-                                    Objetivo: <span class="text-slate-300 font-medium" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float)|replace('.', ',') }} {{ script.config.currency or 'EUR' }}</span>
-                                </div>
-                            {% endif %}
+
+                        <!-- Nombre del Objeto + Botón Comprobar al lado -->
+                        <div class="truncate flex items-center space-x-2 flex-1">
+                            <div class="truncate">
+                                <a href="/scripts/{{ script.id }}" class="font-semibold text-white hover:text-sky-400 text-xs transition block truncate" title="Ver detalles y evolución histórica">
+                                    {{ script.name }}
+                                </a>
+                                {% if target_p is not none %}
+                                    <div class="text-[10px] text-slate-400 mt-0.5">
+                                        Objetivo: <span class="text-slate-300 font-medium" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float)|replace('.', ',') }} {{ script.config.currency or 'EUR' }}</span>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Botón Comprobar situado justo al lado del nombre -->
+                            <button 
+                                hx-post="/api/scripts/{{ script.id }}/run" 
+                                class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded bg-sky-950/60 hover:bg-sky-900 text-sky-300 border border-sky-800/70 transition flex-shrink-0"
+                                title="Comprobar precio ahora">
+                                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                                <span>Comprobar</span>
+                            </button>
                         </div>
                     </div>
 
@@ -89,23 +93,23 @@
                         {{ item.freq_human }}
                     </div>
 
-                    <!-- Próxima Consulta -->
+                    <!-- Próxima Consulta con Año -->
                     <div class="col-span-2 text-center whitespace-nowrap text-slate-400 text-[11px]">
                         {% if script.next_run_at and is_active %}
-                            {{ script.next_run_at.strftime('%d/%m %H:%M:%S') }}
+                            {{ script.next_run_at.strftime('%d/%m/%Y %H:%M:%S') }}
                         {% else %}
                             <span class="text-slate-600">-</span>
                         {% endif %}
                     </div>
 
-                    <!-- Acciones: Comprobar + Enlace Steam -->
-                    <div class="col-span-1 text-right whitespace-nowrap space-x-1.5">
+                    <!-- Toggle ON / OFF movido a la derecha -->
+                    <div class="col-span-1 text-center">
                         <button 
-                            hx-post="/api/scripts/{{ script.id }}/run" 
-                            class="inline-flex items-center px-2 py-1 text-xs font-medium rounded bg-sky-950/60 hover:bg-sky-900 text-sky-300 border border-sky-800/70 transition"
-                            title="Comprobar precio más bajo ahora">
-                            <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
-                            <span>Comprobar</span>
+                            hx-post="/web/scripts/{{ script.id }}/toggle" 
+                            class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-bold border transition {% if is_active %}bg-emerald-950/80 hover:bg-emerald-900 border-emerald-700 text-emerald-400{% else %}bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-400{% endif %}"
+                            title="{{ 'Pausar monitorización' if is_active else 'Activar monitorización' }}">
+                            <span class="w-1.5 h-1.5 rounded-full {% if is_active %}bg-emerald-400 animate-pulse{% else %}bg-slate-500{% endif %}"></span>
+                            <span>{{ 'ON' if is_active else 'OFF' }}</span>
                         </button>
                     </div>
                 </div>

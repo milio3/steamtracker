@@ -75,7 +75,7 @@ def run_script_now(script_id: int, db: Session = Depends(get_db)):
     if not script:
         raise HTTPException(status_code=404, detail="Script no encontrado")
     
-    execution = execute_script(db, script_id)
+    execution = execute_script(db, script_id, trigger_type="MANUAL")
     # Devolver encabezado HX-Refresh para recargar automáticamente la página y mostrar resultados
     return HTMLResponse(
         content="<span>Ejecutado con éxito</span>",

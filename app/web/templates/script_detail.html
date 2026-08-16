@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Breadcrumb & Header Unificado (mismo esquema visual que el dashboard) -->
+    <!-- Breadcrumb & Header Unificado -->
     <div class="flex items-center space-x-3">
         <a href="/" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition flex items-center">
             &larr; Volver a la Lista de Deseos
@@ -76,7 +76,7 @@
 
     <!-- Grid de Estado y Gráfica -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <!-- Tarjeta de Detalles de Seguimiento con Botones de Editar / Eliminar integrados -->
+        <!-- Tarjeta de Detalles de Seguimiento con Botones Integrados -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between shadow-sm space-y-4">
             <div>
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider h-5 flex items-center">Detalles de Seguimiento</h3>
@@ -141,57 +141,147 @@
         </div>
     </div>
 
-    <!-- Historial de Comprobaciones -->
+    <!-- Historial de Comprobaciones (Aspecto idéntico a últimas comprobaciones, numeración relativa, alineado y con desplegable debajo) -->
     <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
         <div class="px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
-            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Historial de Comprobaciones</h3>
-            <span class="text-xs text-slate-400">Total: {{ executions|length }}</span>
+            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Historial de Comprobaciones del Objeto</h3>
+            <span class="text-xs text-slate-400 font-medium">Total: {{ total_executions }} comprobaciones</span>
         </div>
 
-        <div class="divide-y divide-slate-800">
-            {% for exec in executions %}
-            {% set exec_price = exec.result.data.price if exec.result and exec.result.data and exec.result.data.price else None %}
-            {% set exec_is_good = (exec_price is not none and target_p is not none and (exec_price|float <= target_p|float)) %}
-            <div class="px-6 py-2.5 hover:bg-slate-800/30 transition flex items-center justify-between text-xs">
-                <div class="flex items-center space-x-3">
-                    <!-- Punto verde o rojo de estado de la comprobación -->
-                    <span class="w-2 h-2 rounded-full {% if exec.status == 'SUCCESS' %}bg-emerald-400{% elif exec.status == 'ERROR' %}bg-rose-400{% else %}bg-amber-400 animate-pulse{% endif %} flex-shrink-0"></span>
-                    <span class="font-medium text-slate-300">#{{ exec.id }} &bull; {{ exec.started_at.strftime('%d/%m/%Y %H:%M:%S') }}</span>
-                    {% if exec_price is not none %}
-                        <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if exec_is_good %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
-                              data-price-val="{{ exec_price }}" 
-                              data-price-curr="{{ exec.result.data.currency or 'EUR' }}">
-                            {{ "%.2f"|format(exec_price|float)|replace('.', ',') }} {{ exec.result.data.currency or 'EUR' }}
-                        </span>
-                    {% endif %}
-                </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-800 text-left text-xs table-fixed">
+                <thead class="bg-slate-900/60 border-b border-slate-800">
+                    <tr class="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                        <th class="py-2.5 px-4 w-1/6 text-center">Nº</th>
+                        <th class="py-2.5 px-4 w-1/6 text-center">TIPO</th>
+                        <th class="py-2.5 px-4 w-2/6 text-center">FECHA</th>
+                        <th class="py-2.5 px-4 w-1/6 text-center">PRECIO</th>
+                        <th class="py-2.5 px-4 w-1/6 text-right">DETALLES</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                    {% for item in executions_list %}
+                    {% set exec = item.execution %}
+                    {% set rel_num = item.relative_num %}
+                    {% set exec_price = exec.result.data.price if exec.result and exec.result.data and exec.result.data.price else None %}
+                    {% set exec_is_good = (exec_price is not none and target_p is not none and (exec_price|float <= target_p|float)) %}
+                    <tr class="hover:bg-slate-800/30 transition">
+                        <!-- Número relativo al objeto -->
+                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
+                            <span class="inline-flex items-center space-x-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full {% if exec.status == 'SUCCESS' %}bg-emerald-400{% elif exec.status == 'ERROR' %}bg-rose-400{% else %}bg-amber-400 animate-pulse{% endif %}"></span>
+                                <strong class="text-slate-200 font-mono">#{{ rel_num }}</strong>
+                            </span>
+                        </td>
 
-                <div class="flex items-center space-x-3">
-                    <button type="button" 
-                            onclick='showExecutionModal("{{ exec.id }}", "{{ exec.started_at.strftime('%d/%m/%Y %H:%M:%S') }}", {{ (exec.result | tojson | safe) if exec.result else "null" }}, {{ (exec.log_output | tojson | safe) if exec.log_output else "null" }})' 
-                            class="text-xs text-sky-400 hover:text-sky-300 font-medium transition">
-                        Ver Detalles
-                    </button>
+                        <!-- Tipo (Auto / Manual) -->
+                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap text-[11px]">
+                            {% if exec.trigger_type == 'AUTO' %}
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-950/60 border border-sky-800/80 text-sky-400">
+                                    Auto
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 border border-slate-700 text-slate-300">
+                                    Manual
+                                </span>
+                            {% endif %}
+                        </td>
 
-                    <form action="/web/executions/{{ exec.id }}/delete" method="POST" onsubmit="return confirm('¿Eliminar esta comprobación del historial?');">
-                        <button type="submit" class="p-1 rounded hover:bg-rose-950/60 text-slate-500 hover:text-rose-400 transition" title="Eliminar comprobación">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
-                    </form>
-                </div>
-            </div>
-            {% else %}
-            <div class="p-6 text-center text-slate-500 text-xs">
-                No hay comprobaciones registradas todavía. Pulsa en "Comprobar Precio".
-            </div>
-            {% endfor %}
+                        <!-- Fecha con año completo -->
+                        <td class="py-2.5 px-4 text-center align-middle text-slate-400 text-[11px] whitespace-nowrap">
+                            {{ exec.started_at.strftime('%d/%m/%Y %H:%M:%S') }}
+                        </td>
+
+                        <!-- Precio Alineado y con Colores Objetivo -->
+                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
+                            {% if exec_price is not none %}
+                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if exec_is_good %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
+                                      data-price-val="{{ exec_price }}" 
+                                      data-price-curr="{{ exec.result.data.currency or 'EUR' }}">
+                                    {{ "%.2f"|format(exec_price|float)|replace('.', ',') }} {{ exec.result.data.currency or 'EUR' }}
+                                </span>
+                            {% elif exec.error_message %}
+                                <span class="text-rose-400 text-[11px] truncate block max-w-[150px] mx-auto" title="{{ exec.error_message }}">Error</span>
+                            {% else %}
+                                <span class="text-slate-500 text-[11px]">-</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Botón Desplegable Debajo y Eliminar -->
+                        <td class="py-2.5 px-4 text-right align-middle whitespace-nowrap space-x-2">
+                            <button type="button" 
+                                    onclick="toggleDetailRow('detail-row-{{ exec.id }}')"
+                                    class="text-xs text-sky-400 hover:text-sky-300 font-medium transition">
+                                Ver Detalles ▼
+                            </button>
+
+                            <form action="/web/executions/{{ exec.id }}/delete" method="POST" onsubmit="return confirm('¿Eliminar esta comprobación del historial?');" class="inline">
+                                <button type="submit" class="p-1 rounded hover:bg-rose-950/60 text-slate-500 hover:text-rose-400 transition inline-block align-middle" title="Eliminar comprobación">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+
+                    <!-- Fila de Detalles Desplegable Debajo -->
+                    <tr id="detail-row-{{ exec.id }}" class="hidden bg-slate-950/70 border-b border-slate-800">
+                        <td colspan="5" class="p-4 space-y-3 font-mono text-xs">
+                            {% if exec.result %}
+                                <div>
+                                    <span class="text-slate-400 font-bold block mb-1">Respuesta de Steam Market:</span>
+                                    <pre class="bg-slate-900 p-3 rounded-lg border border-slate-800 text-sky-300 overflow-x-auto text-[11px]">{{ exec.result | tojson(indent=2) }}</pre>
+                                </div>
+                            {% endif %}
+                            {% if exec.log_output %}
+                                <div>
+                                    <span class="text-slate-400 font-bold block mb-1">Registro del Worker:</span>
+                                    <pre class="bg-slate-900 p-3 rounded-lg border border-slate-800 text-slate-400 overflow-x-auto whitespace-pre-wrap text-[11px]">{{ exec.log_output }}</pre>
+                                </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-slate-500 text-xs">
+                            No hay comprobaciones registradas todavía. Pulsa en "Comprobar Precio".
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
+
+        <!-- Paginación de Comprobaciones (10 por página) -->
+        {% if total_pages > 1 %}
+        <div class="px-6 py-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+            <span>Página {{ current_page }} de {{ total_pages }}</span>
+            <div class="flex items-center space-x-1">
+                {% if current_page > 1 %}
+                    <a href="/scripts/{{ script.id }}?page={{ current_page - 1 }}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                        &larr; Anterior
+                    </a>
+                {% endif %}
+                {% if current_page < total_pages %}
+                    <a href="/scripts/{{ script.id }}?page={{ current_page + 1 }}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                        Siguiente &rarr;
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+    function toggleDetailRow(rowId) {
+        const row = document.getElementById(rowId);
+        if (row) {
+            row.classList.toggle('hidden');
+        }
+    }
+
     document.addEventListener("DOMContentLoaded", function() {
         const rawExecutions = {{ chart_data | tojson | safe }};
         const targetPriceVal = {{ (script.config.target_price if script.config and script.config.target_price is not none else 'null') }};

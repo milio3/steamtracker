@@ -17,6 +17,7 @@ class Execution(Base):
     started_at = Column(DateTime, default=datetime.now, nullable=False)
     finished_at = Column(DateTime, nullable=True)
     
+    trigger_type = Column(String(20), default="MANUAL", nullable=False)  # 'MANUAL' o 'AUTO'
     status = Column(String(20), default=ExecutionStatus.RUNNING, nullable=False, index=True)
     result = Column(JSON, nullable=True)
     error_message = Column(Text, nullable=True)

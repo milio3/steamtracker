@@ -116,23 +116,43 @@ def create_script_from_form(
         }, status_code=400)
 
 @router.get("/scripts/{script_id}", response_class=HTMLResponse)
-def script_detail_view(request: Request, script_id: int, db: Session = Depends(get_db)):
+def script_detail_view(request: Request, script_id: int, page: int = 1, db: Session = Depends(get_db)):
     script = ScriptService.get_script_by_id(db, script_id)
     if not script:
         raise HTTPException(status_code=404, detail="Objeto no encontrado en la lista de seguimiento.")
 
-    executions = ScriptService.get_executions_for_script(db, script_id, limit=30)
-    latest_execution = executions[0] if executions else None
+    all_executions = db.query(Execution).filter(
+        Execution.script_id == script_id
+    ).order_by(Execution.started_at.desc()).all()
+
+    total_executions = len(all_executions)
+    per_page = 10
+    total_pages = max(1, (total_executions + per_page - 1) // per_page)
+    current_page = max(1, min(page, total_pages))
+
+    start_idx = (current_page - 1) * per_page
+    paginated_executions = all_executions[start_idx:start_idx + per_page]
+
+    # Construir lista con numeración relativa al objeto (#1 es la primera histórica, #N la última)
+    executions_with_relative_num = []
+    for i, ex in enumerate(paginated_executions):
+        relative_num = total_executions - (start_idx + i)
+        executions_with_relative_num.append({
+            "execution": ex,
+            "relative_num": relative_num
+        })
+
+    latest_execution = all_executions[0] if all_executions else None
     metrics = ScriptService.get_dashboard_metrics(db)
 
     chart_data = []
-    for exec in reversed(executions):
+    for exec in reversed(all_executions[:30]):
         if exec.result and isinstance(exec.result, dict) and "data" in exec.result:
             data = exec.result["data"]
             price = data.get("lowest_price") or data.get("price")
             if price is not None:
                 chart_data.append({
-                    "date": exec.started_at.strftime("%d/%m %H:%M"),
+                    "date": exec.started_at.strftime("%d/%m/%Y %H:%M"),
                     "price": round(float(price), 2)
                 })
 
@@ -141,7 +161,10 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
     return templates.TemplateResponse("script_detail.html", {
         "request": request,
         "script": script,
-        "executions": executions,
+        "executions_list": executions_with_relative_num,
+        "total_executions": total_executions,
+        "current_page": current_page,
+        "total_pages": total_pages,
         "latest_execution": latest_execution,
         "chart_data": chart_data,
         "freq_human": freq_human,

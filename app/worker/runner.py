@@ -14,24 +14,45 @@ from app.plugins.registry import registry
 logger = logging.getLogger(__name__)
 
 def compute_next_run(cron_expr: str, base_time: datetime.datetime = None) -> datetime.datetime:
-    """Calcula la próxima fecha/hora de ejecución según la expresión cron."""
+    """
+    Calcula la próxima fecha/hora de ejecución sumando el intervalo de frecuencia exacto 
+    al instante base (ej. si base_time es 22:05:33 y frecuencia es cada 30 min -> 22:35:33).
+    """
     if base_time is None:
         base_time = datetime.datetime.now()
+
+    expr = (cron_expr or "").strip()
+    # Intervalos exactos desde la última ejecución
+    interval_map = {
+        "*/5 * * * *": datetime.timedelta(minutes=5),
+        "*/10 * * * *": datetime.timedelta(minutes=10),
+        "*/15 * * * *": datetime.timedelta(minutes=15),
+        "*/30 * * * *": datetime.timedelta(minutes=30),
+        "0 * * * *": datetime.timedelta(hours=1),
+        "0 */2 * * *": datetime.timedelta(hours=2),
+        "0 */4 * * *": datetime.timedelta(hours=4),
+        "0 */8 * * *": datetime.timedelta(hours=8),
+        "0 */12 * * *": datetime.timedelta(hours=12),
+        "0 0 * * *": datetime.timedelta(days=1),
+        "0 0 * * 0": datetime.timedelta(weeks=1),
+    }
+    if expr in interval_map:
+        return base_time + interval_map[expr]
+
     try:
         itr = croniter(cron_expr, base_time)
         return itr.get_next(datetime.datetime)
     except Exception:
-        # Fallback a 30 minutos si la expresión cron falla
         return base_time + datetime.timedelta(minutes=30)
 
-def execute_script(db: Session, script_id: int) -> Execution:
+def execute_script(db: Session, script_id: int, trigger_type: str = "MANUAL") -> Execution:
     """
     Ejecuta un script específico de forma segura y aislada:
     1. Verifica que exista y no esté ya en ejecución.
-    2. Cambia su estado a RUNNING y registra la ejecución.
+    2. Cambia su estado a RUNNING y registra la ejecución con su trigger_type.
     3. Redirige logs temporalmente para capturar stdout/stderr del plugin.
     4. Invoca plugin.run(config).
-    5. Guarda resultado, actualiza estados y calcula next_run_at.
+    5. Guarda resultado, actualiza estados y calcula next_run_at tras la ejecución.
     """
     script = db.query(Script).filter(Script.id == script_id).first()
     if not script:
@@ -49,6 +70,7 @@ def execute_script(db: Session, script_id: int) -> Execution:
     execution = Execution(
         script_id=script.id,
         started_at=datetime.datetime.now(),
+        trigger_type=trigger_type,
         status=ExecutionStatus.RUNNING
     )
     db.add(execution)

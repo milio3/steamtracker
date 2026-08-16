@@ -50,6 +50,14 @@ def auto_migrate_db():
                 if "color" not in cols_cat:
                     conn.exec_driver_sql("ALTER TABLE categories ADD COLUMN color VARCHAR(50) DEFAULT 'sky' NOT NULL")
                     conn.commit()
+
+            # Comprobar si existe tabla executions y columna trigger_type
+            res_exec = conn.exec_driver_sql("PRAGMA table_info(executions)").fetchall()
+            if res_exec:
+                cols_exec = [r[1] for r in res_exec]
+                if "trigger_type" not in cols_exec:
+                    conn.exec_driver_sql("ALTER TABLE executions ADD COLUMN trigger_type VARCHAR(20) DEFAULT 'MANUAL' NOT NULL")
+                    conn.commit()
     except Exception:
         pass
 
