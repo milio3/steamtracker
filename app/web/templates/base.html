@@ -25,48 +25,81 @@
     </script>
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.11"></script>
-    <!-- Chart.js + Annotation plugin si se requiere -->
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         html {
             overflow-y: scroll;
             scrollbar-gutter: stable;
         }
-        .htmx-indicator { display: none; }
-        .htmx-request .htmx-indicator { display: inline-block; }
-        .htmx-request.htmx-indicator { display: inline-block; }
         
-        /* Spinner Loader animado para HTMX */
-        .steam-loader {
-            border: 2px solid rgba(56, 189, 248, 0.2);
-            border-top: 2px solid #38bdf8;
-            border-radius: 50%;
-            width: 13px;
-            height: 13px;
-            animation: spin 0.6s linear infinite;
-            display: inline-block;
+        /* Spinner Loader Global Superpuesto */
+        #global-steam-loader {
+            display: none;
         }
-        @keyframes spin {
+        .htmx-request #global-steam-loader,
+        body.is-loading #global-steam-loader {
+            display: flex;
+        }
+        .global-spinner {
+            border: 3px solid rgba(56, 189, 248, 0.2);
+            border-top: 3px solid #38bdf8;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            animation: globalSpin 0.7s linear infinite;
+        }
+        @keyframes globalSpin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
     </style>
 </head>
 <body class="h-full flex flex-col font-sans antialiased">
+    <!-- Overlay Loader Global -->
+    <div id="global-steam-loader" class="fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-sm items-center justify-center flex-col space-y-3 select-none">
+        <div class="global-spinner shadow-lg"></div>
+        <span class="text-xs font-semibold text-sky-400 tracking-wider">Consultando Steam Community Market...</span>
+    </div>
+
     <!-- Navbar -->
     <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
+            <div class="flex items-center space-x-6">
                 <a href="/" class="flex items-center space-x-2 text-xl font-bold tracking-tight text-white hover:opacity-90 transition">
                     <span class="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-slate-950 font-black text-lg">
                         <svg class="w-5 h-5 text-slate-950 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.237 2.636 7.855 6.356 9.312l2.366-3.415c-.415-.494-.666-1.127-.666-1.821 0-1.611 1.306-2.917 2.917-2.917.472 0 .914.113 1.306.313l2.846-4.108c-.732-.828-1.782-1.353-2.952-1.353-2.209 0-4 1.791-4 4 0 .39.056.767.16 1.123l-2.316 3.342C4.945 15.342 4 13.782 4 12c0-4.411 3.589-8 8-8s8 3.589 8 8c0 3.738-2.57 6.877-6.046 7.763l-.707-1.021C14.41 18.243 15 17.198 15 16c0-1.657-1.343-3-3-3-.45 0-.872.1-1.25.279L8.85 10.42C9.72 9.549 10.92 9 12.25 9c2.623 0 4.75 2.127 4.75 4.75 0 1.25-.48 2.39-1.27 3.24l2.82 4.07C20.69 19.46 22 15.93 22 12c0-5.523-4.477-10-10-10z"/></svg>
                     </span>
                     <span>Steam<span class="text-sky-400">Tracker</span></span>
                 </a>
+
+                <!-- Mini Estadísticas Integradas en Navbar -->
+                {% if metrics %}
+                <div class="hidden md:flex items-center space-x-3 text-xs border-l border-slate-800 pl-4 py-1">
+                    <span class="flex items-center text-slate-300">
+                        <strong class="text-white mr-1">{{ metrics.total_scripts }}</strong> objetos
+                    </span>
+                    <span class="text-slate-600">&bull;</span>
+                    <span class="flex items-center text-emerald-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5"></span>
+                        <strong>{{ metrics.active_scripts }}</strong> activos
+                    </span>
+                    <span class="text-slate-600">&bull;</span>
+                    <span class="flex items-center text-slate-400">
+                        <strong>{{ metrics.inactive_scripts }}</strong> pausados
+                    </span>
+                    {% if metrics.error_scripts > 0 %}
+                    <span class="text-slate-600">&bull;</span>
+                    <span class="flex items-center text-rose-400">
+                        <strong>{{ metrics.error_scripts }}</strong> alertas
+                    </span>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
             
             <nav class="flex items-center space-x-3">
-                <!-- Selector de Moneda Global (EUR / USD) sin texto 'Moneda:' -->
+                <!-- Selector de Moneda Global (EUR / USD) -->
                 <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
                     <button type="button" id="currency-btn-eur" onclick="setGlobalCurrency('EUR')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">EUR (€)</button>
                     <button type="button" id="currency-btn-usd" onclick="setGlobalCurrency('USD')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">USD ($)</button>
@@ -84,7 +117,7 @@
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {% block content %}{% endblock %}
     </main>
 
@@ -175,26 +208,37 @@
         </div>
     </div>
 
-    <!-- Modal para Gestionar Categorías -->
+    <!-- Modal para Gestionar Categorías con Selección de Color -->
     <div id="categories-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h3 class="text-base font-bold text-white flex items-center">
-                    <span class="mr-2">📁</span> Gestión de Categorías
+                    <span class="mr-2">📁</span> Gestión de Categorías y Colores
                 </h3>
                 <button type="button" onclick="closeCategoriesModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
             </div>
 
-            <!-- Formulario para Añadir Nueva Categoría -->
-            <form action="/web/categories/create" method="POST" class="flex space-x-2">
-                <input type="text" name="name" required placeholder="Nombre de la categoría..." 
-                       class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                <button type="submit" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
-                    + Añadir
-                </button>
+            <!-- Formulario para Añadir Nueva Categoría con Paleta -->
+            <form action="/web/categories/create" method="POST" class="space-y-3">
+                <div class="flex space-x-2">
+                    <input type="text" name="name" required placeholder="Nombre de la categoría..." 
+                           class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                    <select name="color" class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:border-sky-500">
+                        <option value="sky">Azul Celeste</option>
+                        <option value="indigo">Índigo / Morado suave</option>
+                        <option value="violet">Violeta</option>
+                        <option value="teal">Turquesa</option>
+                        <option value="amber">Ámbar / Naranja</option>
+                        <option value="cyan">Cian</option>
+                        <option value="slate">Gris Pizarra</option>
+                    </select>
+                    <button type="submit" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
+                        + Añadir
+                    </button>
+                </div>
             </form>
 
-            <!-- Listado de Categorías Existentes con opción de Renombrar / Borrar -->
+            <!-- Listado de Categorías Existentes -->
             <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="categories-list-container">
                 <!-- Se cargan dinámicamente -->
             </div>
@@ -207,27 +251,27 @@
         </div>
     </div>
 
-    <!-- Modal para Ver Detalles de una Comprobación -->
+    <!-- Modal Amplio para Ver Detalles de una Comprobación -->
     <div id="execution-details-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl p-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h3 class="text-sm font-bold text-white flex items-center" id="exec-modal-title">
                     Detalles de la Comprobación
                 </h3>
                 <button type="button" onclick="closeExecutionDetailsModal()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
             </div>
-            <div class="space-y-3 text-xs font-mono max-h-96 overflow-y-auto pr-1">
+            <div class="space-y-4 text-xs font-mono">
                 <div>
-                    <span class="text-slate-400 font-bold block mb-1">Resultado de Steam Market:</span>
-                    <pre id="exec-modal-result" class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-slate-300 overflow-x-auto text-[11px]"></pre>
+                    <span class="text-slate-400 font-bold block mb-1">Respuesta JSON de Steam Market:</span>
+                    <pre id="exec-modal-result" class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-sky-300 overflow-x-auto text-xs max-h-72"></pre>
                 </div>
                 <div id="exec-modal-log-container">
                     <span class="text-slate-400 font-bold block mb-1">Registro del Worker:</span>
-                    <pre id="exec-modal-log" class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-slate-400 overflow-x-auto whitespace-pre-wrap text-[11px]"></pre>
+                    <pre id="exec-modal-log" class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-slate-400 overflow-x-auto whitespace-pre-wrap text-xs max-h-48"></pre>
                 </div>
             </div>
-            <div class="pt-2 border-t border-slate-800 text-right">
-                <button type="button" onclick="closeExecutionDetailsModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
+            <div class="pt-3 border-t border-slate-800 text-right">
+                <button type="button" onclick="closeExecutionDetailsModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
                     Cerrar
                 </button>
             </div>
@@ -254,7 +298,6 @@
             document.dispatchEvent(new CustomEvent('currencyChanged', { detail: { currency: targetCurr } }));
         }
 
-        // Formateador con coma decimal
         function formatPriceWithComma(num) {
             return num.toFixed(2).replace('.', ',');
         }
@@ -290,7 +333,6 @@
             });
         }
 
-        // Modal Añadir Objeto
         function openAddItemModal() {
             fetch('/api/categories').then(r => r.json()).then(cats => {
                 const sel = document.getElementById('modal_category');
@@ -323,27 +365,27 @@
             }
         }
 
-        // Modal Categorías
         function openCategoriesModal() {
-            fetch('/api/categories').then(r => r.json()).then(cats => {
+            fetch('/api/categories-detailed').then(r => r.json()).then(cats => {
                 const container = document.getElementById('categories-list-container');
                 container.innerHTML = '';
-                const sorted = cats.filter(c => c !== 'Sin categorizar').sort((a,b) => a.localeCompare(b));
-                sorted.push('Sin categorizar');
-
-                sorted.forEach(c => {
+                cats.forEach(c => {
                     const row = document.createElement('div');
-                    row.className = 'flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800/80 text-xs';
-                    const isProtected = (c === 'Sin categorizar');
+                    row.className = 'flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs';
+                    const isProtected = (c.name === 'Sin categorizar');
                     row.innerHTML = `
-                        <span class="font-medium text-slate-200">${c}</span>
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full ${c.style.dot}"></span>
+                            <span class="font-medium text-slate-200">${c.name}</span>
+                            <span class="text-[10px] text-slate-500 uppercase">(${c.color})</span>
+                        </div>
                         ${isProtected ? '<span class="text-[10px] text-slate-500 italic">Por defecto</span>' : `
                         <div class="flex items-center space-x-1">
-                            <button type="button" onclick="renameCategoryPrompt('${c}')" class="p-1 text-slate-400 hover:text-sky-400 transition" title="Renombrar">
+                            <button type="button" onclick="renameCategoryPrompt('${c.name}', '${c.color}')" class="p-1 text-slate-400 hover:text-sky-400 transition" title="Renombrar / Cambiar color">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                             </button>
-                            <form action="/web/categories/delete" method="POST" onsubmit="return confirm('¿Eliminar la categoría \\'${c}\\'? Los objetos se moverán a Sin categorizar.');" class="inline">
-                                <input type="hidden" name="name" value="${c}">
+                            <form action="/web/categories/delete" method="POST" onsubmit="return confirm('¿Eliminar la categoría \\'${c.name}\\'?');" class="inline">
+                                <input type="hidden" name="name" value="${c.name}">
                                 <button type="submit" class="p-1 text-slate-400 hover:text-rose-400 transition" title="Eliminar">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                 </button>
@@ -360,26 +402,27 @@
             document.getElementById('categories-modal').classList.add('hidden');
         }
 
-        function renameCategoryPrompt(oldName) {
+        function renameCategoryPrompt(oldName, oldColor) {
             const newName = prompt(`Introduce el nuevo nombre para la categoría '${oldName}':`, oldName);
-            if (newName && newName.trim() && newName.trim() !== oldName) {
+            if (newName && newName.trim()) {
+                const newColor = prompt(`Introduce el color (sky, indigo, violet, teal, amber, cyan, slate):`, oldColor || 'sky');
                 const form = document.createElement('form');
                 form.method = 'POST';
                 form.action = '/web/categories/rename';
                 form.innerHTML = `
                     <input type="hidden" name="old_name" value="${oldName}">
                     <input type="hidden" name="new_name" value="${newName.trim()}">
+                    <input type="hidden" name="color" value="${(newColor || 'sky').trim()}">
                 `;
                 document.body.appendChild(form);
                 form.submit();
             }
         }
 
-        // Modal Detalles de Comprobación
         function showExecutionModal(id, date, resultJson, logOutput) {
             document.getElementById('exec-modal-title').innerText = `Comprobación #${id} • ${date}`;
             try {
-                const parsed = JSON.parse(resultJson);
+                const parsed = typeof resultJson === 'string' ? JSON.parse(resultJson) : resultJson;
                 document.getElementById('exec-modal-result').innerText = JSON.stringify(parsed, null, 2);
             } catch(e) {
                 document.getElementById('exec-modal-result').innerText = resultJson || 'Sin datos de respuesta.';

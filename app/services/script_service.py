@@ -10,6 +10,16 @@ from app.plugins.registry import registry
 from app.worker.runner import compute_next_run
 from app.services.steam_market import verify_steam_market_item
 
+CATEGORY_COLORS = {
+    "sky": {"border": "border-sky-500/40", "bg": "bg-sky-950/40", "text": "text-sky-400", "dot": "bg-sky-400", "tag_bg": "bg-sky-950/70", "tag_border": "border-sky-800"},
+    "indigo": {"border": "border-indigo-500/40", "bg": "bg-indigo-950/40", "text": "text-indigo-400", "dot": "bg-indigo-400", "tag_bg": "bg-indigo-950/70", "tag_border": "border-indigo-800"},
+    "violet": {"border": "border-violet-500/40", "bg": "bg-violet-950/40", "text": "text-violet-400", "dot": "bg-violet-400", "tag_bg": "bg-violet-950/70", "tag_border": "border-violet-800"},
+    "teal": {"border": "border-teal-500/40", "bg": "bg-teal-950/40", "text": "text-teal-400", "dot": "bg-teal-400", "tag_bg": "bg-teal-950/70", "tag_border": "border-teal-800"},
+    "amber": {"border": "border-amber-500/40", "bg": "bg-amber-950/40", "text": "text-amber-400", "dot": "bg-amber-400", "tag_bg": "bg-amber-950/70", "tag_border": "border-amber-800"},
+    "cyan": {"border": "border-cyan-500/40", "bg": "bg-cyan-950/40", "text": "text-cyan-400", "dot": "bg-cyan-400", "tag_bg": "bg-cyan-950/70", "tag_border": "border-cyan-800"},
+    "slate": {"border": "border-slate-700/60", "bg": "bg-slate-900/50", "text": "text-slate-300", "dot": "bg-slate-400", "tag_bg": "bg-slate-900/70", "tag_border": "border-slate-700"}
+}
+
 def translate_cron_to_human(cron_expr: str) -> str:
     """Traduce expresiones CRON comunes a formato legible en español."""
     expr = cron_expr.strip()
@@ -51,45 +61,74 @@ class ScriptService:
     def get_script_by_id(db: Session, script_id: int) -> Optional[Script]:
         return db.query(Script).filter(Script.id == script_id).first()
 
-    # --- Métodos de Gestión de Categorías Persistentes ---
+    # --- Métodos de Gestión de Categorías Persistentes con Colores ---
     @staticmethod
-    def get_all_categories(db: Session) -> List[str]:
-        """Obtiene la lista única de categorías de la tabla Category y de scripts existentes."""
-        db_cats = db.query(Category.name).all()
-        cat_names = [c[0] for c in db_cats]
+    def get_all_categories_data(db: Session) -> List[Dict[str, Any]]:
+        """Devuelve categorías con su información completa y color."""
+        db_cats = db.query(Category).all()
+        cats_dict = {c.name: c.color for c in db_cats}
+        
         script_cats = db.query(Script.category).distinct().all()
         for sc in script_cats:
-            if sc[0] and sc[0] not in cat_names:
-                cat_names.append(sc[0])
-        if "Sin categorizar" not in cat_names:
-            cat_names.append("Sin categorizar")
-        return cat_names
+            if sc[0] and sc[0] not in cats_dict:
+                cats_dict[sc[0]] = "slate"
+
+        if "Sin categorizar" not in cats_dict:
+            cats_dict["Sin categorizar"] = "slate"
+
+        result = []
+        for name, color in cats_dict.items():
+            color_key = color if color in CATEGORY_COLORS else "sky"
+            result.append({
+                "name": name,
+                "color": color_key,
+                "style": CATEGORY_COLORS[color_key]
+            })
+        return result
 
     @staticmethod
-    def create_category(db: Session, name: str) -> Optional[Category]:
+    def get_all_categories(db: Session) -> List[str]:
+        """Obtiene solo los nombres únicos de categorías."""
+        cats_data = ScriptService.get_all_categories_data(db)
+        return [c["name"] for c in cats_data]
+
+    @staticmethod
+    def get_category_color(db: Session, name: str) -> str:
+        cat = db.query(Category).filter(Category.name == name.strip()).first()
+        if cat and cat.color in CATEGORY_COLORS:
+            return cat.color
+        return "slate" if name.strip() == "Sin categorizar" else "sky"
+
+    @staticmethod
+    def create_category(db: Session, name: str, color: str = "sky") -> Optional[Category]:
         cleaned = name.strip()
         if not cleaned:
             return None
+        valid_color = color if color in CATEGORY_COLORS else "sky"
         existing = db.query(Category).filter(Category.name == cleaned).first()
         if existing:
+            existing.color = valid_color
+            db.commit()
             return existing
-        new_cat = Category(name=cleaned)
+        new_cat = Category(name=cleaned, color=valid_color)
         db.add(new_cat)
         db.commit()
         db.refresh(new_cat)
         return new_cat
 
     @staticmethod
-    def rename_category(db: Session, old_name: str, new_name: str) -> bool:
+    def rename_category(db: Session, old_name: str, new_name: str, color: Optional[str] = None) -> bool:
         cleaned_old = old_name.strip()
         cleaned_new = new_name.strip()
-        if not cleaned_new or cleaned_old == cleaned_new:
+        if not cleaned_new:
             return False
         cat = db.query(Category).filter(Category.name == cleaned_old).first()
         if cat:
             cat.name = cleaned_new
+            if color and color in CATEGORY_COLORS:
+                cat.color = color
         else:
-            db.add(Category(name=cleaned_new))
+            db.add(Category(name=cleaned_new, color=color or "sky"))
         db.query(Script).filter(Script.category == cleaned_old).update({"category": cleaned_new})
         db.commit()
         return True
@@ -254,9 +293,10 @@ class ScriptService:
 
         recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(20).all()
         
-        # Obtener todas las categorías persistentes y de scripts
-        all_cats = ScriptService.get_all_categories(db)
-        categories_dict: Dict[str, List[Dict[str, Any]]] = {c: [] for c in all_cats}
+        # Mapeo de colores y categorías
+        cats_data = ScriptService.get_all_categories_data(db)
+        categories_colors = {c["name"]: c["color"] for c in cats_data}
+        categories_dict: Dict[str, List[Dict[str, Any]]] = {c["name"]: [] for c in cats_data}
 
         for s in scripts:
             cat_name = (s.category or "Sin categorizar").strip()
@@ -264,6 +304,7 @@ class ScriptService:
                 cat_name = "Sin categorizar"
             if cat_name not in categories_dict:
                 categories_dict[cat_name] = []
+                categories_colors[cat_name] = "slate"
             
             latest_exec = db.query(Execution).filter(Execution.script_id == s.id).order_by(Execution.started_at.desc()).first()
             current_price = None
@@ -280,20 +321,28 @@ class ScriptService:
                 "latest_exec": latest_exec
             })
 
-        # Ordenar los objetos dentro de cada categoría alfabéticamente por nombre
+        # Ordenar alfabéticamente los objetos
         for cat in categories_dict:
             categories_dict[cat].sort(key=lambda item: item["script"].name.lower())
 
-        # Ordenar categorías alfabéticamente, pero "Sin categorizar" siempre la última y omitirla si está vacía
+        # Ordenar categorías alfabéticamente ("Sin categorizar" siempre al final)
         sorted_cat_keys = sorted([k for k in categories_dict.keys() if k != "Sin categorizar"], key=lambda k: k.lower())
         
-        # Filtrar o incluir "Sin categorizar" solo si tiene elementos
-        final_categories_dict: Dict[str, List[Dict[str, Any]]] = {}
+        final_categories_dict: Dict[str, Dict[str, Any]] = {}
         for cat_k in sorted_cat_keys:
-            final_categories_dict[cat_k] = categories_dict[cat_k]
+            c_color = categories_colors.get(cat_k, "sky")
+            final_categories_dict[cat_k] = {
+                "items": categories_dict[cat_k],
+                "color": c_color,
+                "style": CATEGORY_COLORS.get(c_color, CATEGORY_COLORS["sky"])
+            }
 
         if "Sin categorizar" in categories_dict and len(categories_dict["Sin categorizar"]) > 0:
-            final_categories_dict["Sin categorizar"] = categories_dict["Sin categorizar"]
+            final_categories_dict["Sin categorizar"] = {
+                "items": categories_dict["Sin categorizar"],
+                "color": "slate",
+                "style": CATEGORY_COLORS["slate"]
+            }
 
         return {
             "total_scripts": total_scripts,
@@ -301,5 +350,7 @@ class ScriptService:
             "inactive_scripts": inactive_scripts,
             "error_scripts": error_scripts,
             "recent_executions": recent_executions,
-            "grouped_categories": final_categories_dict
+            "grouped_categories": final_categories_dict,
+            "category_colors_map": categories_colors,
+            "available_colors": list(CATEGORY_COLORS.keys())
         }

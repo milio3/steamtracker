@@ -4,35 +4,20 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Header con Métricas -->
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Objetos en Seguimiento</dt>
-            <dd class="mt-1 text-2xl font-black text-white">{{ metrics.total_scripts }}</dd>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-            <dt class="text-xs font-semibold uppercase tracking-wider text-sky-400">Monitorización Activa</dt>
-            <dd class="mt-1 text-2xl font-black text-sky-400">{{ metrics.active_scripts }}</dd>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pausados</dt>
-            <dd class="mt-1 text-2xl font-black text-slate-400">{{ metrics.inactive_scripts }}</dd>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
-            <dt class="text-xs font-semibold uppercase tracking-wider text-rose-400">Alertas / Errores</dt>
-            <dd class="mt-1 text-2xl font-black text-rose-400">{{ metrics.error_scripts }}</dd>
-        </div>
-    </div>
-
-    <!-- Lista de Deseos (Objetos Rastreados por Categorías) -->
+    <!-- Lista de Deseos (Objetos Rastreados por Categorías con Paleta) -->
     <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div class="px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
-            <div>
-                <h2 class="text-base font-bold text-white">Lista de Deseos</h2>
-                <p class="text-[11px] text-slate-400">Seguimiento y búsqueda automática del precio más bajo.</p>
+        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <span class="w-7 h-7 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 text-sm">
+                    📋
+                </span>
+                <div>
+                    <h2 class="text-base font-bold text-white tracking-wide">Lista de Deseos</h2>
+                    <p class="text-[11px] text-slate-400">Seguimiento y búsqueda automática del precio más bajo en Steam.</p>
+                </div>
             </div>
             <!-- Botón que abre el modal -->
-            <button type="button" onclick="openAddItemModal()" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
+            <button type="button" onclick="openAddItemModal()" class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
                 <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Añadir Objeto
             </button>
@@ -43,22 +28,24 @@
         </div>
     </div>
 
-    <!-- Últimas Comprobaciones Globales Normalizadas -->
+    <!-- Últimas Comprobaciones de Precios -->
     <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
         <div class="px-6 py-3.5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Últimas Comprobaciones de Precios</h3>
-                <p class="text-[11px] text-slate-400">Historial reciente de consultas en vivo a Steam Market.</p>
+            <div class="flex items-center space-x-2.5">
+                <span class="w-6 h-6 rounded-md bg-slate-800 flex items-center justify-center text-slate-400 text-xs">
+                    ⏱️
+                </span>
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Últimas Comprobaciones de Precios</h3>
             </div>
             
-            <!-- Filtro por Categoría -->
+            <!-- Filtro de Categorías Estilizado con Colores / Tags -->
             <div class="flex items-center space-x-2">
-                <label for="filter-exec-category" class="text-xs text-slate-400 font-medium">Filtrar:</label>
+                <span class="text-[11px] text-slate-400 font-medium">Categoría:</span>
                 <select id="filter-exec-category" onchange="filterExecutionsByCategory(this.value)" 
-                        class="rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-slate-200 focus:border-sky-500">
+                        class="rounded-lg bg-slate-950 border border-slate-700/80 px-2.5 py-1 text-xs text-sky-400 font-medium focus:border-sky-500 focus:outline-none">
                     <option value="ALL">Todas las Categorías</option>
-                    {% for cat in categories %}
-                        <option value="{{ cat }}">{{ cat }}</option>
+                    {% for cat_name in categories %}
+                        <option value="{{ cat_name }}">{{ cat_name }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -79,6 +66,7 @@
                     {% set cur_price = exec.result.data.price if exec.result and exec.result.data and exec.result.data.price else None %}
                     {% set target_p = exec.script.config.target_price if exec.script and exec.script.config else None %}
                     {% set is_good_price = (cur_price is not none and target_p is not none and (cur_price|float <= target_p|float)) %}
+                    {% set cat_col = metrics.category_colors_map.get(exec.script.category, 'slate') if metrics.category_colors_map else 'slate' %}
                     <tr class="hover:bg-slate-800/30 transition exec-row" data-exec-cat="{{ exec.script.category or 'Sin categorizar' }}">
                         <!-- Objeto -->
                         <td class="py-2.5 px-4 align-middle">
@@ -93,9 +81,9 @@
                             </div>
                         </td>
 
-                        <!-- Categoría -->
-                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap text-slate-400 text-[11px]">
-                            <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                        <!-- Categoría con Tag estilizado y armonioso -->
+                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap text-[11px]">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300 font-medium">
                                 {{ exec.script.category or 'Sin categorizar' }}
                             </span>
                         </td>
@@ -105,7 +93,7 @@
                             {{ exec.started_at.strftime('%d/%m %H:%M:%S') }}
                         </td>
 
-                        <!-- Precio con color verde (<= target) o rojo (> target) -->
+                        <!-- Precio -->
                         <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
                             {% if cur_price is not none %}
                                 <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if is_good_price %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"

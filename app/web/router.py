@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Request, Depends, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.services.script_service import ScriptService, translate_cron_to_human
+from app.services.script_service import ScriptService, translate_cron_to_human, CATEGORY_COLORS
 from app.schemas.script import ScriptCreate, ScriptUpdate
 from app.plugins.registry import registry
 from app.auth.deps import authenticate_user
@@ -41,15 +41,19 @@ def partial_scripts_list(request: Request, db: Session = Depends(get_db)):
 def api_get_categories(db: Session = Depends(get_db)):
     return ScriptService.get_all_categories(db)
 
+@router.get("/api/categories-detailed")
+def api_get_categories_detailed(db: Session = Depends(get_db)):
+    return ScriptService.get_all_categories_data(db)
+
 @router.post("/web/categories/create")
-def create_category_web(name: str = Form(...), request: Request = None, db: Session = Depends(get_db)):
-    ScriptService.create_category(db, name)
+def create_category_web(name: str = Form(...), color: str = Form("sky"), request: Request = None, db: Session = Depends(get_db)):
+    ScriptService.create_category(db, name, color)
     referer = request.headers.get("referer", "/") if request else "/"
     return RedirectResponse(url=referer, status_code=303)
 
 @router.post("/web/categories/rename")
-def rename_category_web(old_name: str = Form(...), new_name: str = Form(...), request: Request = None, db: Session = Depends(get_db)):
-    ScriptService.rename_category(db, old_name, new_name)
+def rename_category_web(old_name: str = Form(...), new_name: str = Form(...), color: Optional[str] = Form(None), request: Request = None, db: Session = Depends(get_db)):
+    ScriptService.rename_category(db, old_name, new_name, color)
     referer = request.headers.get("referer", "/") if request else "/"
     return RedirectResponse(url=referer, status_code=303)
 
@@ -119,6 +123,7 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
 
     executions = ScriptService.get_executions_for_script(db, script_id, limit=30)
     latest_execution = executions[0] if executions else None
+    metrics = ScriptService.get_dashboard_metrics(db)
 
     chart_data = []
     for exec in reversed(executions):
@@ -139,7 +144,8 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
         "executions": executions,
         "latest_execution": latest_execution,
         "chart_data": chart_data,
-        "freq_human": freq_human
+        "freq_human": freq_human,
+        "metrics": metrics
     })
 
 @router.get("/scripts/{script_id}/edit", response_class=HTMLResponse)
@@ -148,10 +154,12 @@ def edit_script_view(request: Request, script_id: int, db: Session = Depends(get
     if not script:
         raise HTTPException(status_code=404, detail="Objeto no encontrado")
     categories = ScriptService.get_all_categories(db)
+    metrics = ScriptService.get_dashboard_metrics(db)
     return templates.TemplateResponse("script_form.html", {
         "request": request,
         "script": script,
-        "categories": categories
+        "categories": categories,
+        "metrics": metrics
     })
 
 @router.post("/web/scripts/{script_id}/edit")
@@ -184,10 +192,12 @@ def update_script_from_form(
     except ValueError as e:
         script = ScriptService.get_script_by_id(db, script_id)
         categories = ScriptService.get_all_categories(db)
+        metrics = ScriptService.get_dashboard_metrics(db)
         return templates.TemplateResponse("script_form.html", {
             "request": request,
             "script": script,
             "categories": categories,
+            "metrics": metrics,
             "error": str(e)
         }, status_code=400)
 
@@ -203,7 +213,6 @@ def move_script_category_web(script_id: int, request: Request, category: str = F
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):
     ScriptService.toggle_state(db, script_id)
-    # Devolver encabezado HX-Refresh para refrescar contadores en cabecera
     return HTMLResponse(
         content="<span>OK</span>",
         headers={"HX-Refresh": "true"}

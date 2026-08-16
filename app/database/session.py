@@ -35,12 +35,20 @@ def auto_migrate_db():
     """Comprueba y añade columnas faltantes automáticamente en SQLite."""
     try:
         with engine.connect() as conn:
-            # Comprobar si existe tabla scripts
+            # Comprobar si existe tabla scripts y columna category
             res = conn.exec_driver_sql("PRAGMA table_info(scripts)").fetchall()
             if res:
                 cols = [r[1] for r in res]
                 if "category" not in cols:
                     conn.exec_driver_sql("ALTER TABLE scripts ADD COLUMN category VARCHAR(100) DEFAULT 'Sin categorizar' NOT NULL")
+                    conn.commit()
+
+            # Comprobar si existe tabla categories y columna color
+            res_cat = conn.exec_driver_sql("PRAGMA table_info(categories)").fetchall()
+            if res_cat:
+                cols_cat = [r[1] for r in res_cat]
+                if "color" not in cols_cat:
+                    conn.exec_driver_sql("ALTER TABLE categories ADD COLUMN color VARCHAR(50) DEFAULT 'sky' NOT NULL")
                     conn.commit()
     except Exception:
         pass
