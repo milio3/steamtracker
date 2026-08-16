@@ -92,7 +92,9 @@
                                     SkinsMonkey
                                     <svg class="w-3 h-3 ml-1 opacity-60 group-hover:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                 </span>
-                                <span class="text-sm font-bold text-amber-400 group-hover:underline">
+                                <span class="text-sm font-bold text-amber-400 group-hover:underline" 
+                                      data-price-val="{{ d.skinsmonkey_price or d.price }}" 
+                                      data-price-curr="{{ d.currency }}">
                                     {{ "%.2f"|format((d.skinsmonkey_price or d.price)|float) }} {{ d.currency }}
                                 </span>
                             </a>
@@ -108,7 +110,9 @@
                                     Steam Market
                                     <svg class="w-3 h-3 ml-1 opacity-60 group-hover:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                 </span>
-                                <span class="text-sm font-bold text-sky-400 group-hover:underline">
+                                <span class="text-sm font-bold text-sky-400 group-hover:underline"
+                                      data-price-val="{{ d.steam_price or d.price }}" 
+                                      data-price-curr="{{ d.currency }}">
                                     {{ "%.2f"|format((d.steam_price or d.price)|float) }} {{ d.currency }}
                                 </span>
                             </a>
@@ -124,7 +128,9 @@
                                     Más Barato ({{ 'SM' if d.best_source == 'SkinsMonkey' else 'Steam' }})
                                     <svg class="w-3 h-3 ml-1 opacity-70 group-hover:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                 </span>
-                                <span class="text-sm font-extrabold text-emerald-400 group-hover:underline">
+                                <span class="text-sm font-extrabold text-emerald-400 group-hover:underline"
+                                      data-price-val="{{ d.price }}" 
+                                      data-price-curr="{{ d.currency }}">
                                     {{ "%.2f"|format(d.price|float) }} {{ d.currency }}
                                 </span>
                             </a>
@@ -141,7 +147,7 @@
             {% if latest_execution and latest_execution.result and latest_execution.result.data and latest_execution.result.data.alert_triggered %}
             <div class="mt-3 p-3 bg-rose-950/40 border border-rose-800 rounded-lg flex items-center space-x-2 text-rose-300 text-xs">
                 <svg class="w-4 h-4 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                <span><strong>¡Alerta de Precio Activada!</strong> El mejor precio ({{ "%.2f"|format(latest_execution.result.data.price|float) }} {{ latest_execution.result.data.currency }} en {{ latest_execution.result.data.best_source }}) es menor o igual al objetivo ({{ "%.2f"|format(latest_execution.result.data.target_price|float) }} {{ latest_execution.result.data.currency }}).</span>
+                <span><strong>¡Alerta de Precio Activada!</strong> El mejor precio (<span data-price-val="{{ latest_execution.result.data.price }}" data-price-curr="{{ latest_execution.result.data.currency }}">{{ "%.2f"|format(latest_execution.result.data.price|float) }} {{ latest_execution.result.data.currency }}</span> en {{ latest_execution.result.data.best_source }}) es menor o igual al objetivo (<span data-price-val="{{ latest_execution.result.data.target_price }}" data-price-curr="{{ latest_execution.result.data.currency }}">{{ "%.2f"|format(latest_execution.result.data.target_price|float) }} {{ latest_execution.result.data.currency }}</span>).</span>
             </div>
             {% endif %}
         </div>
@@ -168,9 +174,24 @@
                         {% endif %}
                         <span class="font-medium text-slate-200 text-sm">Ejecución #{{ exec.id }} &bull; {{ exec.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
                         {% if exec.result and exec.result.data and exec.result.data.price %}
-                            <span class="text-xs font-bold text-amber-400 bg-slate-800 px-2 py-0.5 rounded">SM: {{ "%.2f"|format((exec.result.data.skinsmonkey_price or exec.result.data.price)|float) }}</span>
-                            <span class="text-xs font-bold text-sky-400 bg-slate-800 px-2 py-0.5 rounded">Steam: {{ "%.2f"|format((exec.result.data.steam_price or exec.result.data.price)|float) }}</span>
-                            <span class="text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded">Min: {{ "%.2f"|format(exec.result.data.price|float) }} {{ exec.result.data.currency }}</span>
+                            <span class="text-xs font-bold text-amber-400 bg-slate-800 px-2 py-0.5 rounded" 
+                                  data-price-val="{{ exec.result.data.skinsmonkey_price or exec.result.data.price }}" 
+                                  data-price-curr="{{ exec.result.data.currency }}"
+                                  data-price-prefix="SM: ">
+                                SM: {{ "%.2f"|format((exec.result.data.skinsmonkey_price or exec.result.data.price)|float) }} {{ exec.result.data.currency }}
+                            </span>
+                            <span class="text-xs font-bold text-sky-400 bg-slate-800 px-2 py-0.5 rounded"
+                                  data-price-val="{{ exec.result.data.steam_price or exec.result.data.price }}" 
+                                  data-price-curr="{{ exec.result.data.currency }}"
+                                  data-price-prefix="Steam: ">
+                                Steam: {{ "%.2f"|format((exec.result.data.steam_price or exec.result.data.price)|float) }} {{ exec.result.data.currency }}
+                            </span>
+                            <span class="text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded"
+                                  data-price-val="{{ exec.result.data.price }}" 
+                                  data-price-curr="{{ exec.result.data.currency }}"
+                                  data-price-prefix="Min: ">
+                                Min: {{ "%.2f"|format(exec.result.data.price|float) }} {{ exec.result.data.currency }}
+                            </span>
                         {% endif %}
                         <span class="text-xs text-slate-500">({{ exec.status }})</span>
                     </div>
@@ -210,74 +231,92 @@
 {% block scripts %}
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        const executions = {{ chart_data | tojson | safe }};
-        if (!executions || executions.length === 0) return;
+        const rawExecutions = {{ chart_data | tojson | safe }};
+        if (!rawExecutions || rawExecutions.length === 0) return;
 
-        const ctx = document.getElementById('priceHistoryChart').getContext('2d');
-        const labels = executions.map(e => e.date);
-        const dataSM = executions.map(e => e.price_sm);
-        const dataSteam = executions.map(e => e.price_steam);
+        let chartInstance = null;
 
-        new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        label: 'SkinsMonkey',
-                        data: dataSM,
-                        borderColor: '#fbbf24',
-                        backgroundColor: 'rgba(251, 191, 36, 0.05)',
-                        borderWidth: 2,
-                        tension: 0.25,
-                        fill: true,
-                        pointBackgroundColor: '#fbbf24'
-                    },
-                    {
-                        label: 'Steam Market',
-                        data: dataSteam,
-                        borderColor: '#38bdf8',
-                        backgroundColor: 'rgba(56, 189, 248, 0.05)',
-                        borderWidth: 2,
-                        tension: 0.25,
-                        fill: true,
-                        pointBackgroundColor: '#38bdf8'
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: {
-                        grid: { color: '#1e293b' },
-                        ticks: { color: '#94a3b8', font: { size: 10 } }
-                    },
-                    y: {
-                        grid: { color: '#1e293b' },
-                        ticks: { 
-                            color: '#94a3b8', 
-                            font: { size: 10 },
-                            callback: function(value) {
-                                return value.toFixed(2);
+        function renderChart(curr) {
+            const ctx = document.getElementById('priceHistoryChart').getContext('2d');
+            const labels = rawExecutions.map(e => e.date);
+            
+            // Asumimos que los datos base están en USD si no se especifica
+            const multiplier = (curr === 'EUR') ? FX_USD_TO_EUR : 1.0;
+            const dataSM = rawExecutions.map(e => Number((e.price_sm * multiplier).toFixed(2)));
+            const dataSteam = rawExecutions.map(e => Number((e.price_steam * multiplier).toFixed(2)));
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'SkinsMonkey (' + curr + ')',
+                            data: dataSM,
+                            borderColor: '#fbbf24',
+                            backgroundColor: 'rgba(251, 191, 36, 0.05)',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            fill: true,
+                            pointBackgroundColor: '#fbbf24'
+                        },
+                        {
+                            label: 'Steam Market (' + curr + ')',
+                            data: dataSteam,
+                            borderColor: '#38bdf8',
+                            backgroundColor: 'rgba(56, 189, 248, 0.05)',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            fill: true,
+                            pointBackgroundColor: '#38bdf8'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: { color: '#1e293b' },
+                            ticks: { color: '#94a3b8', font: { size: 10 } }
+                        },
+                        y: {
+                            grid: { color: '#1e293b' },
+                            ticks: { 
+                                color: '#94a3b8', 
+                                font: { size: 10 },
+                                callback: function(value) {
+                                    return value.toFixed(2) + ' ' + (curr === 'EUR' ? '€' : '$');
+                                }
                             }
                         }
-                    }
-                },
-                plugins: {
-                    legend: {
-                        display: true,
-                        labels: { color: '#94a3b8', boxWidth: 12, font: { size: 11 } }
                     },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                return context.dataset.label + ': ' + Number(context.raw).toFixed(2);
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: { color: '#94a3b8', boxWidth: 12, font: { size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + Number(context.raw).toFixed(2) + ' ' + curr;
+                                }
                             }
                         }
                     }
                 }
-            }
+            });
+        }
+
+        const initialCurr = getStoredCurrency();
+        renderChart(initialCurr);
+
+        document.addEventListener('currencyChanged', (e) => {
+            renderChart(e.detail.currency);
         });
     });
 </script>
