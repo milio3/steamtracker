@@ -1,0 +1,88 @@
+<table class="min-w-full divide-y divide-slate-800 text-left text-sm">
+    <thead class="bg-slate-900/50">
+        <tr class="text-slate-400 font-medium">
+            <th class="py-3.5 px-6">Nombre & Tipo</th>
+            <th class="py-3.5 px-6">Estado</th>
+            <th class="py-3.5 px-6">Frecuencia</th>
+            <th class="py-3.5 px-6">Próxima Ejecución</th>
+            <th class="py-3.5 px-6 text-right">Acciones</th>
+        </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-800/60 text-slate-300">
+        {% for script in scripts %}
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-4 px-6">
+                <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-emerald-400 text-base transition">
+                    {{ script.name }}
+                </a>
+                <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
+                    <span class="bg-slate-800 px-2 py-0.5 rounded text-slate-300 font-mono">{{ script.plugin_type }}</span>
+                    {% if script.description %}
+                        <span>{{ script.description }}</span>
+                    {% endif %}
+                </div>
+            </td>
+            <td class="py-4 px-6">
+                {% if script.state == 'ACTIVE' %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950 text-emerald-400 border border-emerald-800">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
+                        Activo
+                    </span>
+                {% elif script.state == 'RUNNING' %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-950 text-amber-400 border border-amber-800">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1.5 animate-spin"></span>
+                        Ejecutando...
+                    </span>
+                {% elif script.state == 'ERROR' %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-950 text-rose-400 border border-rose-800">
+                        Error
+                    </span>
+                {% else %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                        Inactivo
+                    </span>
+                {% endif %}
+            </td>
+            <td class="py-4 px-6 font-mono text-xs text-slate-400">
+                {{ script.cron_expression }}
+            </td>
+            <td class="py-4 px-6 text-xs text-slate-400">
+                {% if script.next_run_at %}
+                    {{ script.next_run_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                {% else %}
+                    <span class="text-slate-600">-</span>
+                {% endif %}
+            </td>
+            <td class="py-4 px-6 text-right space-x-2">
+                <!-- Botón Ejecutar Ahora -->
+                <button 
+                    hx-post="/api/scripts/{{ script.id }}/run" 
+                    hx-swap="none"
+                    class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+                    title="Ejecutar ahora manualmente">
+                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                    Ejecutar
+                </button>
+
+                <!-- Botón Activar / Desactivar -->
+                <button 
+                    hx-post="/web/scripts/{{ script.id }}/toggle" 
+                    hx-target="#scripts-list"
+                    class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded {% if script.state == 'ACTIVE' %}bg-amber-950/60 hover:bg-amber-900 text-amber-300 border border-amber-800{% else %}bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border border-emerald-800{% endif %} transition">
+                    {% if script.state == 'ACTIVE' %}Pausar{% else %}Activar{% endif %}
+                </button>
+
+                <a href="/scripts/{{ script.id }}" class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                    Detalles
+                </a>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5" class="py-8 text-center text-slate-500">
+                No hay scripts configurados. Haz clic en "Nuevo Script" para añadir el primero.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>

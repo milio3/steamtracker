@@ -1,0 +1,24 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+class Settings(BaseSettings):
+    ENV: str = "development"
+    LOG_LEVEL: str = "INFO"
+    
+    # Autenticación
+    AUTH_ENABLED: bool = False
+    AUTH_USERNAME: str = "admin"
+    AUTH_PASSWORD: str = "admin"
+    
+    # Base de datos
+    DATABASE_URL: str = f"sqlite:///{BASE_DIR / 'data' / 'm3script.db'}"
+    
+    # Servidor
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+    
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+settings = Settings()

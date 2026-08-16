@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: m3script_web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - ENV=production
+      - DATABASE_URL=sqlite:////app/data/m3script.db
+      - AUTH_ENABLED=${AUTH_ENABLED:-false}
+      - AUTH_USERNAME=${AUTH_USERNAME:-admin}
+      - AUTH_PASSWORD=${AUTH_PASSWORD:-changeme123}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - m3data:/app/data
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: m3script_worker
+    restart: unless-stopped
+    environment:
+      - ENV=production
+      - DATABASE_URL=sqlite:////app/data/m3script.db
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - m3data:/app/data
+    depends_on:
+      - web
+
+volumes:
+  m3data:
+    driver: local
