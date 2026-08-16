@@ -74,19 +74,27 @@
                     <label for="currency" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Moneda Base</label>
                     <select id="currency" name="currency" 
                             class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                        <option value="USD" {% if (script and script.config and script.config.currency == 'USD') or (form_data and form_data.currency == 'USD') or not script %}selected{% endif %}>USD ($)</option>
-                        <option value="EUR" {% if (script and script.config and script.config.currency == 'EUR') or (form_data and form_data.currency == 'EUR') %}selected{% endif %}>EUR (€)</option>
+                        <option value="EUR" {% if (script and script.config and script.config.currency == 'EUR') or (form_data and form_data.currency == 'EUR') or not script %}selected{% endif %}>EUR (€)</option>
+                        <option value="USD" {% if (script and script.config and script.config.currency == 'USD') or (form_data and form_data.currency == 'USD') %}selected{% endif %}>USD ($)</option>
                     </select>
                 </div>
 
                 <div>
-                    <label for="cron_expression" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Frecuencia Cron *</label>
-                    <input type="text" id="cron_expression" name="cron_expression" 
-                           value="{{ (script.cron_expression if script else '') or (form_data.cron_expression if form_data else '*/30 * * * *') }}" required 
-                           class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm font-mono focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                    <label for="cron_expression" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Frecuencia de Consulta *</label>
+                    {% set current_cron = (script.cron_expression if script else '') or (form_data.cron_expression if form_data else '*/30 * * * *') %}
+                    <select id="cron_expression" name="cron_expression" required 
+                            class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                        <option value="*/5 * * * *" {% if current_cron == '*/5 * * * *' %}selected{% endif %}>Cada 5 min (*/5 * * * *)</option>
+                        <option value="*/15 * * * *" {% if current_cron == '*/15 * * * *' %}selected{% endif %}>Cada 15 min (*/15 * * * *)</option>
+                        <option value="*/30 * * * *" {% if current_cron == '*/30 * * * *' %}selected{% endif %}>Cada 30 min (*/30 * * * *)</option>
+                        <option value="0 * * * *" {% if current_cron == '0 * * * *' %}selected{% endif %}>Cada 1 hora (0 * * * *)</option>
+                        <option value="0 */8 * * *" {% if current_cron == '0 */8 * * *' %}selected{% endif %}>Cada 8 horas (0 */8 * * *)</option>
+                        <option value="0 0 * * *" {% if current_cron == '0 0 * * *' %}selected{% endif %}>Cada 1 día (0 0 * * *)</option>
+                        <option value="0 0 * * 0" {% if current_cron == '0 0 * * 0' %}selected{% endif %}>Cada 1 semana (0 0 * * 0)</option>
+                    </select>
                 </div>
             </div>
-            <span class="text-xs text-slate-500 block">Frecuencias: <code>*/15 * * * *</code> (cada 15 min), <code>*/30 * * * *</code> (cada 30 min), <code>0 * * * *</code> (cada hora).</span>
+            <span class="text-xs text-slate-500 block">El Worker consultará periódicamente a Steam según el intervalo seleccionado.</span>
         </div>
 
         <div class="pt-4 flex items-center justify-end space-x-3">

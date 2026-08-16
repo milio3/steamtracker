@@ -1,4 +1,4 @@
-import datetime
+from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, JSON
 from sqlalchemy.orm import relationship
 from app.database.session import Base
@@ -24,8 +24,8 @@ class Script(Base):
     # Configuración específica en formato JSON dict
     config = Column(JSON, nullable=False, default=dict)
     
-    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
     next_run_at = Column(DateTime, nullable=True)
 
     # Relación con las ejecuciones históricas

@@ -170,3 +170,9 @@ def toggle_script_web(request: Request, script_id: int, db: Session = Depends(ge
 def delete_script_web(script_id: int, db: Session = Depends(get_db)):
     ScriptService.delete_script(db, script_id)
     return RedirectResponse(url="/", status_code=303)
+
+@router.post("/web/executions/{execution_id}/delete")
+def delete_execution_web(execution_id: int, request: Request, db: Session = Depends(get_db)):
+    ScriptService.delete_execution(db, execution_id)
+    referer = request.headers.get("referer", "/")
+    return RedirectResponse(url=referer, status_code=303)

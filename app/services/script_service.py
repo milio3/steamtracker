@@ -25,7 +25,7 @@ class ScriptService:
         if not steam_url:
             raise ValueError("Debes proporcionar el enlace del objeto en Steam Community Market.")
 
-        currency = script_in.config.get("currency", "USD")
+        currency = script_in.config.get("currency", "EUR")
         verification = verify_steam_market_item(steam_url, currency=currency)
         if not verification.get("exists"):
             raise ValueError(f"El objeto no pudo ser verificado en Steam Market: {verification.get('error', 'Enlace no válido.')}")
@@ -36,6 +36,7 @@ class ScriptService:
         enriched_config["game_name"] = verification.get("game_name", "Steam Game")
         enriched_config["item_icon_url"] = verification.get("item_icon_url")
         enriched_config["steam_url"] = verification.get("market_url", steam_url)
+        enriched_config["currency"] = currency
 
         name = script_in.name.strip()
         if not name or name.lower() in ["nuevo objeto", "steam item", ""]:
@@ -66,7 +67,7 @@ class ScriptService:
         if "config" in update_data and update_data["config"] is not None:
             steam_url = update_data["config"].get("steam_url")
             if steam_url:
-                currency = update_data["config"].get("currency", "USD")
+                currency = update_data["config"].get("currency", "EUR")
                 verification = verify_steam_market_item(steam_url, currency=currency)
                 if not verification.get("exists"):
                     raise ValueError(f"Error al verificar en Steam Market: {verification.get('error')}")
@@ -83,7 +84,7 @@ class ScriptService:
         for field, value in update_data.items():
             setattr(db_script, field, value)
 
-        db_script.updated_at = datetime.datetime.now(datetime.timezone.utc)
+        db_script.updated_at = datetime.datetime.now()
         db.commit()
         db.refresh(db_script)
         return db_script
@@ -115,6 +116,15 @@ class ScriptService:
         return True
 
     @staticmethod
+    def delete_execution(db: Session, execution_id: int) -> bool:
+        exec_item = db.query(Execution).filter(Execution.id == execution_id).first()
+        if not exec_item:
+            return False
+        db.delete(exec_item)
+        db.commit()
+        return True
+
+    @staticmethod
     def get_executions_for_script(db: Session, script_id: int, limit: int = 50) -> List[Execution]:
         return db.query(Execution).filter(
             Execution.script_id == script_id
@@ -130,7 +140,6 @@ class ScriptService:
 
         recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(10).all()
         
-        # Agrupar scripts por nombre del juego
         games_dict = {}
         for s in scripts:
             g_name = s.config.get("game_name", "Otros Juegos") if s.config else "Otros Juegos"

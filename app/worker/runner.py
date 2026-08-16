@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 def compute_next_run(cron_expr: str, base_time: datetime.datetime = None) -> datetime.datetime:
     """Calcula la próxima fecha/hora de ejecución según la expresión cron."""
     if base_time is None:
-        base_time = datetime.datetime.utcnow()
+        base_time = datetime.datetime.now()
     try:
         itr = croniter(cron_expr, base_time)
         return itr.get_next(datetime.datetime)
@@ -48,7 +48,7 @@ def execute_script(db: Session, script_id: int) -> Execution:
 
     execution = Execution(
         script_id=script.id,
-        started_at=datetime.datetime.utcnow(),
+        started_at=datetime.datetime.now(),
         status=ExecutionStatus.RUNNING
     )
     db.add(execution)
@@ -87,7 +87,7 @@ def execute_script(db: Session, script_id: int) -> Execution:
         log_stream.close()
 
     # Actualizar la ejecución
-    execution.finished_at = datetime.datetime.utcnow()
+    execution.finished_at = datetime.datetime.now()
     execution.status = status
     execution.result = result_data
     execution.error_message = error_msg
