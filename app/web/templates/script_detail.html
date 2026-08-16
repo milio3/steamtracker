@@ -39,7 +39,7 @@
         </div>
     </div>
 
-    <!-- Grid de Estado y Tracker Específico -->
+    <!-- Grid de Estado y Tracker Comparativo -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <!-- Tarjeta de Estado y Configuración -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
@@ -69,22 +69,36 @@
             </div>
         </div>
 
-        <!-- Tarjeta de Métricas de Tracker de Precios (Si aplica) -->
+        <!-- Tarjeta de Métricas Comparativas (SkinsMonkey vs Steam) -->
         <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
             <div>
-                <div class="flex items-center justify-between mb-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                     <div>
-                        <h3 class="text-sm font-bold text-white uppercase tracking-wider">Evolución Histórica de Precios</h3>
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider">Comparativa de Precios en Vivo</h3>
                         {% if latest_execution and latest_execution.result and latest_execution.result.data %}
                             <p class="text-xs text-slate-400 mt-0.5">Item: <strong class="text-slate-200">{{ latest_execution.result.data.item }}</strong></p>
                         {% endif %}
                     </div>
                     {% if latest_execution and latest_execution.result and latest_execution.result.data %}
-                        <div class="text-right">
-                            <span class="text-xs text-slate-400">Precio Más Bajo:</span>
-                            <span class="text-2xl font-extrabold text-emerald-400 ml-1">
-                                {{ "%.2f"|format(latest_execution.result.data.price|float) }} {{ latest_execution.result.data.currency }}
-                            </span>
+                        <div class="flex items-center space-x-3 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
+                            <div>
+                                <span class="text-[10px] text-slate-400 uppercase tracking-wider block">SkinsMonkey:</span>
+                                <span class="text-sm font-bold text-amber-400">
+                                    {{ "%.2f"|format((latest_execution.result.data.skinsmonkey_price or latest_execution.result.data.price)|float) }} {{ latest_execution.result.data.currency }}
+                                </span>
+                            </div>
+                            <div class="border-l border-slate-800 pl-3">
+                                <span class="text-[10px] text-slate-400 uppercase tracking-wider block">Steam Market:</span>
+                                <span class="text-sm font-bold text-sky-400">
+                                    {{ "%.2f"|format((latest_execution.result.data.steam_price or latest_execution.result.data.price)|float) }} {{ latest_execution.result.data.currency }}
+                                </span>
+                            </div>
+                            <div class="border-l border-slate-800 pl-3">
+                                <span class="text-[10px] text-emerald-400 uppercase tracking-wider block">Más Barato:</span>
+                                <span class="text-sm font-extrabold text-emerald-400">
+                                    {{ "%.2f"|format(latest_execution.result.data.price|float) }} {{ latest_execution.result.data.currency }}
+                                </span>
+                            </div>
                         </div>
                     {% endif %}
                 </div>
@@ -98,7 +112,7 @@
             {% if latest_execution and latest_execution.result and latest_execution.result.data and latest_execution.result.data.alert_triggered %}
             <div class="mt-3 p-3 bg-rose-950/40 border border-rose-800 rounded-lg flex items-center space-x-2 text-rose-300 text-xs">
                 <svg class="w-4 h-4 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                <span><strong>¡Alerta de Precio Activada!</strong> El precio actual ({{ "%.2f"|format(latest_execution.result.data.price|float) }} {{ latest_execution.result.data.currency }}) es menor o igual al objetivo ({{ "%.2f"|format(latest_execution.result.data.target_price|float) }} {{ latest_execution.result.data.currency }}).</span>
+                <span><strong>¡Alerta de Precio Activada!</strong> El mejor precio ({{ "%.2f"|format(latest_execution.result.data.price|float) }} {{ latest_execution.result.data.currency }} en {{ latest_execution.result.data.best_source }}) es menor o igual al objetivo ({{ "%.2f"|format(latest_execution.result.data.target_price|float) }} {{ latest_execution.result.data.currency }}).</span>
             </div>
             {% endif %}
         </div>
@@ -125,7 +139,9 @@
                         {% endif %}
                         <span class="font-medium text-slate-200 text-sm">Ejecución #{{ exec.id }} &bull; {{ exec.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
                         {% if exec.result and exec.result.data and exec.result.data.price %}
-                            <span class="text-xs font-bold text-emerald-400 bg-slate-800 px-2 py-0.5 rounded">{{ "%.2f"|format(exec.result.data.price|float) }} {{ exec.result.data.currency }}</span>
+                            <span class="text-xs font-bold text-amber-400 bg-slate-800 px-2 py-0.5 rounded">SM: {{ "%.2f"|format((exec.result.data.skinsmonkey_price or exec.result.data.price)|float) }}</span>
+                            <span class="text-xs font-bold text-sky-400 bg-slate-800 px-2 py-0.5 rounded">Steam: {{ "%.2f"|format((exec.result.data.steam_price or exec.result.data.price)|float) }}</span>
+                            <span class="text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded">Min: {{ "%.2f"|format(exec.result.data.price|float) }} {{ exec.result.data.currency }}</span>
                         {% endif %}
                         <span class="text-xs text-slate-500">({{ exec.status }})</span>
                     </div>
@@ -170,22 +186,35 @@
 
         const ctx = document.getElementById('priceHistoryChart').getContext('2d');
         const labels = executions.map(e => e.date);
-        const data = executions.map(e => e.price);
+        const dataSM = executions.map(e => e.price_sm);
+        const dataSteam = executions.map(e => e.price_steam);
 
         new Chart(ctx, {
             type: 'line',
             data: {
                 labels: labels,
-                datasets: [{
-                    label: 'Precio',
-                    data: data,
-                    borderColor: '#10b981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                    borderWidth: 2,
-                    tension: 0.25,
-                    fill: true,
-                    pointBackgroundColor: '#10b981'
-                }]
+                datasets: [
+                    {
+                        label: 'SkinsMonkey',
+                        data: dataSM,
+                        borderColor: '#fbbf24',
+                        backgroundColor: 'rgba(251, 191, 36, 0.05)',
+                        borderWidth: 2,
+                        tension: 0.25,
+                        fill: true,
+                        pointBackgroundColor: '#fbbf24'
+                    },
+                    {
+                        label: 'Steam Market',
+                        data: dataSteam,
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.05)',
+                        borderWidth: 2,
+                        tension: 0.25,
+                        fill: true,
+                        pointBackgroundColor: '#38bdf8'
+                    }
+                ]
             },
             options: {
                 responsive: true,
@@ -207,11 +236,14 @@
                     }
                 },
                 plugins: {
-                    legend: { display: false },
+                    legend: {
+                        display: true,
+                        labels: { color: '#94a3b8', boxWidth: 12, font: { size: 11 } }
+                    },
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                return 'Precio: ' + Number(context.raw).toFixed(2);
+                                return context.dataset.label + ': ' + Number(context.raw).toFixed(2);
                             }
                         }
                     }

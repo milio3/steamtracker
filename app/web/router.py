@@ -83,16 +83,18 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
     executions = ScriptService.get_executions_for_script(db, script_id, limit=30)
     latest_execution = executions[0] if executions else None
 
-    # Preparar datos para Chart.js
+    # Preparar series de datos para Chart.js (SkinsMonkey vs Steam)
     chart_data = []
-    # Invertir para orden cronológico en la gráfica
     for exec in reversed(executions):
         if exec.result and isinstance(exec.result, dict) and "data" in exec.result:
-            price = exec.result["data"].get("price")
-            if price is not None:
+            data = exec.result["data"]
+            sm_p = data.get("skinsmonkey_price") or data.get("price")
+            st_p = data.get("steam_price") or data.get("price")
+            if sm_p is not None:
                 chart_data.append({
                     "date": exec.started_at.strftime("%d/%m %H:%M"),
-                    "price": round(float(price), 2)
+                    "price_sm": round(float(sm_p), 2),
+                    "price_steam": round(float(st_p), 2) if st_p else round(float(sm_p), 2)
                 })
 
     return templates.TemplateResponse("script_detail.html", {
