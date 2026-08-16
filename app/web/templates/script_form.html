@@ -20,7 +20,7 @@
     </div>
     {% endif %}
 
-    <form action="{{ '/web/scripts/' ~ script.id ~ '/edit' if script else '/web/scripts/create' }}" method="POST" class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5 shadow-sm">
+    <form action="{{ '/web/scripts/' ~ script.id ~ '/edit' if script else '/web/scripts/create' }}" method="POST" class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5 shadow-sm" onsubmit="sanitizePriceInput(this)">
         <!-- Enlace Inequívoco de Steam -->
         <div class="space-y-4">
             <div>
@@ -46,16 +46,15 @@
                 </div>
 
                 <div>
-                    <label for="category" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Categoría / Grupo</label>
-                    <input type="text" id="category" name="category" list="categories-list"
-                           value="{{ (script.category if script else '') or (form_data.category if form_data else '') or 'Sin categorizar' }}" 
-                           placeholder="Ej: Armas Principales, Inversiones..." 
-                           class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                    <datalist id="categories-list">
-                        {% for cat in categories %}
-                            <option value="{{ cat }}">
+                    <label for="category" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Categoría</label>
+                    <select id="category" name="category" 
+                            class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                        {% set current_cat = (script.category if script else '') or (form_data.category if form_data else 'Sin categorizar') %}
+                        {% for cat in categories if cat != 'Sin categorizar' %}
+                            <option value="{{ cat }}" {% if cat == current_cat %}selected{% endif %}>{{ cat }}</option>
                         {% endfor %}
-                    </datalist>
+                        <option value="Sin categorizar" {% if current_cat == 'Sin categorizar' %}selected{% endif %}>Sin categorizar</option>
+                    </select>
                 </div>
             </div>
         </div>
@@ -68,8 +67,8 @@
                         Precio Objetivo (&le;)
                     </label>
                     <input type="text" inputmode="decimal" id="target_price" name="target_price" 
-                           value="{{ '%.2f'|format(script.config.target_price|float) if script and script.config and script.config.target_price is not none else ((form_data.target_price if form_data and form_data.target_price else '')) }}" 
-                           placeholder="Ej: 80.00" 
+                           value="{{ '%.2f'|format(script.config.target_price|float)|replace('.', ',') if script and script.config and script.config.target_price is not none else ((form_data.target_price if form_data and form_data.target_price else '')) }}" 
+                           placeholder="Ej: 80,00" 
                            class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
                 </div>
 

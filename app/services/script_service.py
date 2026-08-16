@@ -57,13 +57,12 @@ class ScriptService:
         """Obtiene la lista única de categorías de la tabla Category y de scripts existentes."""
         db_cats = db.query(Category.name).all()
         cat_names = [c[0] for c in db_cats]
-        # También buscar si hay categorías asignadas en scripts
         script_cats = db.query(Script.category).distinct().all()
         for sc in script_cats:
             if sc[0] and sc[0] not in cat_names:
                 cat_names.append(sc[0])
         if "Sin categorizar" not in cat_names:
-            cat_names.insert(0, "Sin categorizar")
+            cat_names.append("Sin categorizar")
         return cat_names
 
     @staticmethod
@@ -86,13 +85,11 @@ class ScriptService:
         cleaned_new = new_name.strip()
         if not cleaned_new or cleaned_old == cleaned_new:
             return False
-        # Actualizar tabla de categorías
         cat = db.query(Category).filter(Category.name == cleaned_old).first()
         if cat:
             cat.name = cleaned_new
         else:
             db.add(Category(name=cleaned_new))
-        # Actualizar todos los scripts que tengan esa categoría
         db.query(Script).filter(Script.category == cleaned_old).update({"category": cleaned_new})
         db.commit()
         return True
@@ -102,11 +99,9 @@ class ScriptService:
         cleaned = name.strip()
         if not cleaned or cleaned == "Sin categorizar":
             return False
-        # Borrar de tabla Category
         cat = db.query(Category).filter(Category.name == cleaned).first()
         if cat:
             db.delete(cat)
-        # Mover los scripts asociados a "Sin categorizar"
         db.query(Script).filter(Script.category == cleaned).update({"category": "Sin categorizar"})
         db.commit()
         return True
@@ -139,7 +134,6 @@ class ScriptService:
         if not category:
             category = "Sin categorizar"
         else:
-            # Guardar categoría en tabla persistente si es nueva
             ScriptService.create_category(db, category)
 
         db_script = Script(
@@ -198,7 +192,6 @@ class ScriptService:
 
     @staticmethod
     def update_script_category(db: Session, script_id: int, new_category: str) -> Optional[Script]:
-        """Actualiza la categoría de un script."""
         db_script = ScriptService.get_script_by_id(db, script_id)
         if not db_script:
             return None
@@ -259,16 +252,18 @@ class ScriptService:
         inactive_scripts = sum(1 for s in scripts if s.state == ScriptState.INACTIVE)
         error_scripts = sum(1 for s in scripts if s.state == ScriptState.ERROR)
 
-        recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(10).all()
+        recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(20).all()
         
-        # Inicializar todas las categorías existentes
+        # Obtener todas las categorías persistentes y de scripts
         all_cats = ScriptService.get_all_categories(db)
         categories_dict: Dict[str, List[Dict[str, Any]]] = {c: [] for c in all_cats}
 
         for s in scripts:
             cat_name = (s.category or "Sin categorizar").strip()
-            if not cat_name or cat_name not in categories_dict:
+            if not cat_name:
                 cat_name = "Sin categorizar"
+            if cat_name not in categories_dict:
+                categories_dict[cat_name] = []
             
             latest_exec = db.query(Execution).filter(Execution.script_id == s.id).order_by(Execution.started_at.desc()).first()
             current_price = None
@@ -285,11 +280,26 @@ class ScriptService:
                 "latest_exec": latest_exec
             })
 
+        # Ordenar los objetos dentro de cada categoría alfabéticamente por nombre
+        for cat in categories_dict:
+            categories_dict[cat].sort(key=lambda item: item["script"].name.lower())
+
+        # Ordenar categorías alfabéticamente, pero "Sin categorizar" siempre la última y omitirla si está vacía
+        sorted_cat_keys = sorted([k for k in categories_dict.keys() if k != "Sin categorizar"], key=lambda k: k.lower())
+        
+        # Filtrar o incluir "Sin categorizar" solo si tiene elementos
+        final_categories_dict: Dict[str, List[Dict[str, Any]]] = {}
+        for cat_k in sorted_cat_keys:
+            final_categories_dict[cat_k] = categories_dict[cat_k]
+
+        if "Sin categorizar" in categories_dict and len(categories_dict["Sin categorizar"]) > 0:
+            final_categories_dict["Sin categorizar"] = categories_dict["Sin categorizar"]
+
         return {
             "total_scripts": total_scripts,
             "active_scripts": active_scripts,
             "inactive_scripts": inactive_scripts,
             "error_scripts": error_scripts,
             "recent_executions": recent_executions,
-            "grouped_categories": categories_dict
+            "grouped_categories": final_categories_dict
         }

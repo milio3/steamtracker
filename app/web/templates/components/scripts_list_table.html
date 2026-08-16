@@ -40,7 +40,7 @@
                         data-current-category="{{ cat_name }}">
                         
                         <!-- Toggle ON / OFF Compacto a la izquierda -->
-                        <td class="py-3.5 px-4 text-center align-middle">
+                        <td class="py-3 px-4 text-center align-middle">
                             <button 
                                 hx-post="/web/scripts/{{ script.id }}/toggle" 
                                 class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-bold border transition {% if is_active %}bg-emerald-950/80 hover:bg-emerald-900 border-emerald-700 text-emerald-400{% else %}bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-400{% endif %}"
@@ -51,35 +51,35 @@
                         </td>
 
                         <!-- Nombre del Objeto (Clic lleva al detalle) -->
-                        <td class="py-3.5 px-4 align-middle">
+                        <td class="py-3 px-4 align-middle">
                             <div class="flex items-center space-x-3">
                                 <span class="text-slate-600 hover:text-slate-400 cursor-grab drag-handle" title="Arrastrar para mover de categoría">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/></svg>
                                 </span>
                                 {% if script.config and script.config.item_icon_url %}
-                                    <img src="{{ script.config.item_icon_url }}" class="w-9 h-9 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
+                                    <img src="{{ script.config.item_icon_url }}" class="w-8 h-8 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
                                 {% endif %}
                                 <div class="truncate">
-                                    <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-sm transition block truncate" title="Ver detalles y evolución histórica">
+                                    <a href="/scripts/{{ script.id }}" class="font-semibold text-white hover:text-sky-400 text-xs transition block truncate" title="Ver detalles y evolución histórica">
                                         {{ script.name }}
                                     </a>
                                     {% if target_p is not none %}
                                         <div class="text-[11px] text-slate-400 mt-0.5">
-                                            Objetivo: <span class="text-slate-300 font-medium" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float) }} {{ script.config.currency or 'EUR' }}</span>
+                                            Objetivo: <span class="text-slate-300 font-medium" data-price-val="{{ target_p }}" data-price-curr="{{ script.config.currency or 'EUR' }}">&le; {{ "%.2f"|format(target_p|float)|replace('.', ',') }} {{ script.config.currency or 'EUR' }}</span>
                                         </div>
                                     {% endif %}
                                 </div>
                             </div>
                         </td>
 
-                        <!-- Precio Actual (Badge sutil: verde suave o rojo/gris suave) -->
-                        <td class="py-3.5 px-4 text-center align-middle whitespace-nowrap">
+                        <!-- Precio Actual (Badge sutil con coma) -->
+                        <td class="py-3 px-4 text-center align-middle whitespace-nowrap">
                             {% if cur_price is not none %}
                                 {% set is_good_price = target_p is not none and (cur_price|float <= target_p|float) %}
                                 <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold {% if is_good_price %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
                                       data-price-val="{{ cur_price }}" 
                                       data-price-curr="{{ script.config.currency or 'EUR' }}">
-                                    {{ "%.2f"|format(cur_price|float) }} {{ script.config.currency or 'EUR' }}
+                                    {{ "%.2f"|format(cur_price|float)|replace('.', ',') }} {{ script.config.currency or 'EUR' }}
                                 </span>
                             {% else %}
                                 <span class="text-slate-500 text-[11px]">Pendiente</span>
@@ -87,21 +87,21 @@
                         </td>
 
                         <!-- Frecuencia -->
-                        <td class="py-3.5 px-4 text-center align-middle whitespace-nowrap text-slate-300">
+                        <td class="py-3 px-4 text-center align-middle whitespace-nowrap text-slate-300 text-xs">
                             {{ item.freq_human }}
                         </td>
 
                         <!-- Próxima Consulta -->
-                        <td class="py-3.5 px-4 text-center align-middle whitespace-nowrap text-slate-400 text-[11px]">
+                        <td class="py-3 px-4 text-center align-middle whitespace-nowrap text-slate-400 text-[11px]">
                             {% if script.next_run_at and is_active %}
-                                {{ script.next_run_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                                {{ script.next_run_at.strftime('%d/%m %H:%M:%S') }}
                             {% else %}
                                 <span class="text-slate-600">-</span>
                             {% endif %}
                         </td>
 
                         <!-- Acciones: Comprobar (con Loader) + Enlace Steam a la derecha -->
-                        <td class="py-3.5 px-4 text-right align-middle whitespace-nowrap space-x-2">
+                        <td class="py-3 px-4 text-right align-middle whitespace-nowrap space-x-2">
                             <!-- Botón Comprobar Ahora con Loader interactivo -->
                             <button 
                                 hx-post="/api/scripts/{{ script.id }}/run" 

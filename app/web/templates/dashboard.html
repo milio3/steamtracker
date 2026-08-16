@@ -3,38 +3,39 @@
 {% block title %}SteamTracker - Lista de Deseos{% endblock %}
 
 {% block content %}
-<div class="space-y-8">
+<div class="space-y-6">
     <!-- Header con Métricas -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
             <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Objetos en Seguimiento</dt>
-            <dd class="mt-2 text-3xl font-extrabold text-white">{{ metrics.total_scripts }}</dd>
+            <dd class="mt-1 text-2xl font-black text-white">{{ metrics.total_scripts }}</dd>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
             <dt class="text-xs font-semibold uppercase tracking-wider text-sky-400">Monitorización Activa</dt>
-            <dd class="mt-2 text-3xl font-extrabold text-sky-400">{{ metrics.active_scripts }}</dd>
+            <dd class="mt-1 text-2xl font-black text-sky-400">{{ metrics.active_scripts }}</dd>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
             <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pausados</dt>
-            <dd class="mt-2 text-3xl font-extrabold text-slate-400">{{ metrics.inactive_scripts }}</dd>
+            <dd class="mt-1 text-2xl font-black text-slate-400">{{ metrics.inactive_scripts }}</dd>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm">
             <dt class="text-xs font-semibold uppercase tracking-wider text-rose-400">Alertas / Errores</dt>
-            <dd class="mt-2 text-3xl font-extrabold text-rose-400">{{ metrics.error_scripts }}</dd>
+            <dd class="mt-1 text-2xl font-black text-rose-400">{{ metrics.error_scripts }}</dd>
         </div>
     </div>
 
-    <!-- Lista de Deseos (Objetos Rastreados) -->
+    <!-- Lista de Deseos (Objetos Rastreados por Categorías) -->
     <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
             <div>
-                <h2 class="text-lg font-bold text-white">Lista de Deseos</h2>
-                <p class="text-xs text-slate-400">Comprobación y búsqueda periódica del precio más bajo listado.</p>
+                <h2 class="text-base font-bold text-white">Lista de Deseos</h2>
+                <p class="text-[11px] text-slate-400">Seguimiento y búsqueda automática del precio más bajo.</p>
             </div>
-            <a href="/scripts/new" class="inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
-                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <!-- Botón que abre el modal -->
+            <button type="button" onclick="openAddItemModal()" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
+                <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Añadir Objeto
-            </a>
+            </button>
         </div>
 
         <div class="divide-y divide-slate-800" id="scripts-list" hx-get="/partials/scripts-list" hx-trigger="every 10s">
@@ -42,60 +43,87 @@
         </div>
     </div>
 
-    <!-- Últimas Comprobaciones Globales -->
-    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-sm">
-        <h3 class="text-base font-bold text-white mb-4">Últimas Comprobaciones de Precios</h3>
+    <!-- Últimas Comprobaciones Globales Normalizadas -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <div class="px-6 py-3.5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Últimas Comprobaciones de Precios</h3>
+                <p class="text-[11px] text-slate-400">Historial reciente de consultas en vivo a Steam Market.</p>
+            </div>
+            
+            <!-- Filtro por Categoría -->
+            <div class="flex items-center space-x-2">
+                <label for="filter-exec-category" class="text-xs text-slate-400 font-medium">Filtrar:</label>
+                <select id="filter-exec-category" onchange="filterExecutionsByCategory(this.value)" 
+                        class="rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-slate-200 focus:border-sky-500">
+                    <option value="ALL">Todas las Categorías</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-800 text-left text-sm">
-                <thead>
-                    <tr class="text-slate-400 font-medium text-xs uppercase">
-                        <th class="py-2.5 px-3">Objeto de Steam</th>
-                        <th class="py-2.5 px-3">Fecha</th>
-                        <th class="py-2.5 px-3">Estado</th>
-                        <th class="py-2.5 px-3">Precio Más Bajo</th>
-                        <th class="py-2.5 px-3 text-right">Acción</th>
+            <table class="min-w-full divide-y divide-slate-800 text-left text-xs table-fixed">
+                <thead class="bg-slate-900/60 border-b border-slate-800">
+                    <tr class="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
+                        <th class="py-2.5 px-4 w-2/5">OBJETO</th>
+                        <th class="py-2.5 px-4 w-1/5 text-center">CATEGORÍA</th>
+                        <th class="py-2.5 px-4 w-1/5 text-center">FECHA</th>
+                        <th class="py-2.5 px-4 w-1/5 text-center">PRECIO</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                <tbody class="divide-y divide-slate-800/60 text-slate-300" id="executions-table-body">
                     {% for exec in metrics.recent_executions %}
-                    <tr class="hover:bg-slate-800/40 transition">
-                        <td class="py-3 px-3 font-medium text-white flex items-center space-x-2">
-                            {% if exec.result and exec.result.data and exec.result.data.item_icon_url %}
-                                <img src="{{ exec.result.data.item_icon_url }}" class="w-8 h-8 object-contain rounded bg-slate-950 p-0.5 border border-slate-800" alt="">
-                            {% endif %}
-                            <span>{{ exec.script.name }}</span>
+                    {% set cur_price = exec.result.data.price if exec.result and exec.result.data and exec.result.data.price else None %}
+                    {% set target_p = exec.script.config.target_price if exec.script and exec.script.config else None %}
+                    {% set is_good_price = (cur_price is not none and target_p is not none and (cur_price|float <= target_p|float)) %}
+                    <tr class="hover:bg-slate-800/30 transition exec-row" data-exec-cat="{{ exec.script.category or 'Sin categorizar' }}">
+                        <!-- Objeto -->
+                        <td class="py-2.5 px-4 align-middle">
+                            <div class="flex items-center space-x-2.5 truncate">
+                                <span class="w-1.5 h-1.5 rounded-full {% if exec.status == 'SUCCESS' %}bg-emerald-400{% elif exec.status == 'ERROR' %}bg-rose-400{% else %}bg-amber-400 animate-pulse{% endif %} flex-shrink-0"></span>
+                                {% if exec.result and exec.result.data and exec.result.data.item_icon_url %}
+                                    <img src="{{ exec.result.data.item_icon_url }}" class="w-6 h-6 object-contain rounded bg-slate-950 p-0.5 border border-slate-800 flex-shrink-0" alt="">
+                                {% endif %}
+                                <a href="/scripts/{{ exec.script_id }}" class="font-medium text-slate-200 hover:text-sky-400 truncate transition block" title="Ver detalle del objeto">
+                                    {{ exec.script.name }}
+                                </a>
+                            </div>
                         </td>
-                        <td class="py-3 px-3 text-slate-400 text-xs">{{ exec.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-                        <td class="py-3 px-3">
-                            {% if exec.status == 'SUCCESS' %}
-                                <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">Actualizado</span>
-                            {% elif exec.status == 'ERROR' %}
-                                <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-rose-950 text-rose-400 border border-rose-800">Error</span>
-                            {% else %}
-                                <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-950 text-amber-400 border border-amber-800">Comprobando</span>
-                            {% endif %}
+
+                        <!-- Categoría -->
+                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap text-slate-400 text-[11px]">
+                            <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                                {{ exec.script.category or 'Sin categorizar' }}
+                            </span>
                         </td>
-                        <td class="py-3 px-3 text-xs">
-                            {% if exec.result and exec.result.data and exec.result.data.price %}
-                                <strong class="text-sky-400 font-bold text-sm" 
-                                        data-price-val="{{ exec.result.data.price }}" 
-                                        data-price-curr="{{ exec.result.data.currency }}">
-                                    {{ "%.2f"|format(exec.result.data.price|float) }} {{ exec.result.data.currency }}
-                                </strong>
+
+                        <!-- Fecha -->
+                        <td class="py-2.5 px-4 text-center align-middle text-slate-400 text-[11px] whitespace-nowrap">
+                            {{ exec.started_at.strftime('%d/%m %H:%M:%S') }}
+                        </td>
+
+                        <!-- Precio con color verde (<= target) o rojo (> target) -->
+                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
+                            {% if cur_price is not none %}
+                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if is_good_price %}bg-emerald-950/60 border border-emerald-800/80 text-emerald-300{% else %}bg-slate-800/80 border border-slate-700 text-rose-300{% endif %}"
+                                      data-price-val="{{ cur_price }}" 
+                                      data-price-curr="{{ exec.result.data.currency or 'EUR' }}">
+                                    {{ "%.2f"|format(cur_price|float)|replace('.', ',') }} {{ exec.result.data.currency or 'EUR' }}
+                                </span>
                             {% elif exec.error_message %}
-                                <span class="text-rose-400 truncate block max-w-xs">{{ exec.error_message[:40] }}...</span>
+                                <span class="text-rose-400 text-[11px] truncate block max-w-[150px] mx-auto" title="{{ exec.error_message }}">Error en consulta</span>
                             {% else %}
-                                -
+                                <span class="text-slate-500 text-[11px]">-</span>
                             {% endif %}
-                        </td>
-                        <td class="py-3 px-3 text-right">
-                            <a href="/scripts/{{ exec.script_id }}" class="text-sky-400 hover:text-sky-300 text-xs font-medium">Ver Gráfica &rarr;</a>
                         </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="5" class="py-8 text-center text-slate-500 text-sm">
-                            Tu lista de deseos está vacía. Añade tu primer objeto desde el enlace de Steam Market.
+                        <td colspan="4" class="py-8 text-center text-slate-500 text-xs">
+                            Tu lista de deseos está vacía. Añade un objeto para empezar a rastrear precios.
                         </td>
                     </tr>
                     {% endfor %}
@@ -104,4 +132,19 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterExecutionsByCategory(selectedCat) {
+        document.querySelectorAll('.exec-row').forEach(row => {
+            const rowCat = row.getAttribute('data-exec-cat');
+            if (selectedCat === 'ALL' || rowCat === selectedCat) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+</script>
 {% endblock %}

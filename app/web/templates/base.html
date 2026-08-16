@@ -25,7 +25,7 @@
     </script>
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.11"></script>
-    <!-- Chart.js -->
+    <!-- Chart.js + Annotation plugin si se requiere -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         html {
@@ -41,8 +41,8 @@
             border: 2px solid rgba(56, 189, 248, 0.2);
             border-top: 2px solid #38bdf8;
             border-radius: 50%;
-            width: 14px;
-            height: 14px;
+            width: 13px;
+            height: 13px;
             animation: spin 0.6s linear infinite;
             display: inline-block;
         }
@@ -65,7 +65,7 @@
                 </a>
             </div>
             
-            <nav class="flex items-center space-x-4">
+            <nav class="flex items-center space-x-3">
                 <!-- Selector de Moneda Global (EUR / USD) sin texto 'Moneda:' -->
                 <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
                     <button type="button" id="currency-btn-eur" onclick="setGlobalCurrency('EUR')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">EUR (€)</button>
@@ -88,6 +88,93 @@
         {% block content %}{% endblock %}
     </main>
 
+    <!-- Modal para Añadir Objeto a la Lista de Deseos -->
+    <div id="add-item-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 space-y-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-white flex items-center">
+                    <span class="w-6 h-6 rounded-md bg-sky-500/20 text-sky-400 flex items-center justify-center mr-2 text-sm font-bold">+</span>
+                    Añadir Objeto a la Lista de Deseos
+                </h3>
+                <button type="button" onclick="closeAddItemModal()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+
+            <form action="/web/scripts/create" method="POST" class="space-y-4" onsubmit="sanitizePriceInput(this)">
+                <!-- Enlace Inequívoco de Steam -->
+                <div>
+                    <label for="modal_steam_url" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                        Enlace del Objeto en Steam Market *
+                    </label>
+                    <input type="url" id="modal_steam_url" name="steam_url" required 
+                           placeholder="https://steamcommunity.com/market/listings/730/..." 
+                           class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-mono">
+                    <span class="text-[11px] text-slate-500 mt-1 block">
+                        Copia la URL directa del mercado oficial de Steam.
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="modal_name" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Nombre (Opcional)</label>
+                        <input type="text" id="modal_name" name="name" 
+                               placeholder="Vacío para nombre original" 
+                               class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                    </div>
+
+                    <div>
+                        <label for="modal_category" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Categoría</label>
+                        <select id="modal_category" name="category" 
+                                class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                            <!-- Rellenado dinámicamente -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Frecuencia y Precio Objetivo -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-800 pt-3">
+                    <div>
+                        <label for="modal_target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1 whitespace-nowrap">
+                            Precio Objetivo (&le;)
+                        </label>
+                        <input type="text" inputmode="decimal" id="modal_target_price" name="target_price" 
+                               placeholder="Ej: 80,00" 
+                               class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium">
+                    </div>
+
+                    <div>
+                        <label for="modal_currency" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Moneda Base</label>
+                        <select id="modal_currency" name="currency" 
+                                class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                            <option value="EUR" selected>EUR (€)</option>
+                            <option value="USD">USD ($)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="modal_cron" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Frecuencia *</label>
+                        <select id="modal_cron" name="cron_expression" required 
+                                class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                            <option value="*/5 * * * *">Cada 5 min</option>
+                            <option value="*/15 * * * *">Cada 15 min</option>
+                            <option value="*/30 * * * *" selected>Cada 30 min</option>
+                            <option value="0 * * * *">Cada 1 hora</option>
+                            <option value="0 */8 * * *">Cada 8 horas</option>
+                            <option value="0 0 * * *">Cada 1 día</option>
+                            <option value="0 0 * * 0">Cada 1 semana</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-800 flex items-center justify-end space-x-2">
+                    <button type="button" onclick="closeAddItemModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg shadow-sm transition">
+                        Verificar y Añadir
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Modal para Gestionar Categorías -->
     <div id="categories-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-5 shadow-2xl">
@@ -100,9 +187,9 @@
 
             <!-- Formulario para Añadir Nueva Categoría -->
             <form action="/web/categories/create" method="POST" class="flex space-x-2">
-                <input type="text" name="name" required placeholder="Nombre de la nueva categoría..." 
-                       class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
+                <input type="text" name="name" required placeholder="Nombre de la categoría..." 
+                       class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                <button type="submit" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
                     + Añadir
                 </button>
             </form>
@@ -120,12 +207,39 @@
         </div>
     </div>
 
+    <!-- Modal para Ver Detalles de una Comprobación -->
+    <div id="execution-details-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-white flex items-center" id="exec-modal-title">
+                    Detalles de la Comprobación
+                </h3>
+                <button type="button" onclick="closeExecutionDetailsModal()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="space-y-3 text-xs font-mono max-h-96 overflow-y-auto pr-1">
+                <div>
+                    <span class="text-slate-400 font-bold block mb-1">Resultado de Steam Market:</span>
+                    <pre id="exec-modal-result" class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-slate-300 overflow-x-auto text-[11px]"></pre>
+                </div>
+                <div id="exec-modal-log-container">
+                    <span class="text-slate-400 font-bold block mb-1">Registro del Worker:</span>
+                    <pre id="exec-modal-log" class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-slate-400 overflow-x-auto whitespace-pre-wrap text-[11px]"></pre>
+                </div>
+            </div>
+            <div class="pt-2 border-t border-slate-800 text-right">
+                <button type="button" onclick="closeExecutionDetailsModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
-    <footer class="border-t border-slate-800/80 bg-slate-900/40 py-6 text-center text-xs text-slate-500">
+    <footer class="border-t border-slate-800/80 bg-slate-900/40 py-5 text-center text-xs text-slate-500">
         <p>Steam Community Market Tracker &bull; Monitor de precios para Raspberry Pi 4</p>
     </footer>
 
-    <!-- Currency Conversion Logic & Categories Modal Scripts -->
+    <!-- Scripts Globales -->
     <script>
         const FX_EUR_TO_USD = 1.08;
         const FX_USD_TO_EUR = 1 / 1.08;
@@ -138,6 +252,11 @@
             localStorage.setItem('m3_currency', targetCurr);
             updateCurrencyUI(targetCurr);
             document.dispatchEvent(new CustomEvent('currencyChanged', { detail: { currency: targetCurr } }));
+        }
+
+        // Formateador con coma decimal
+        function formatPriceWithComma(num) {
+            return num.toFixed(2).replace('.', ',');
         }
 
         function updateCurrencyUI(curr) {
@@ -167,15 +286,52 @@
 
                 const prefix = el.getAttribute('data-price-prefix') || '';
                 const suffix = ' ' + (curr === 'EUR' ? 'EUR' : 'USD');
-                el.innerText = prefix + convertedVal.toFixed(2) + suffix;
+                el.innerText = prefix + formatPriceWithComma(convertedVal) + suffix;
             });
         }
 
+        // Modal Añadir Objeto
+        function openAddItemModal() {
+            fetch('/api/categories').then(r => r.json()).then(cats => {
+                const sel = document.getElementById('modal_category');
+                if (sel) {
+                    sel.innerHTML = '';
+                    const sorted = cats.filter(c => c !== 'Sin categorizar').sort((a,b) => a.localeCompare(b));
+                    sorted.forEach(c => {
+                        const opt = document.createElement('option');
+                        opt.value = c;
+                        opt.textContent = c;
+                        sel.appendChild(opt);
+                    });
+                    const optSin = document.createElement('option');
+                    optSin.value = 'Sin categorizar';
+                    optSin.textContent = 'Sin categorizar';
+                    sel.appendChild(optSin);
+                }
+                document.getElementById('add-item-modal').classList.remove('hidden');
+            });
+        }
+
+        function closeAddItemModal() {
+            document.getElementById('add-item-modal').classList.add('hidden');
+        }
+
+        function sanitizePriceInput(form) {
+            const input = form.querySelector('[name="target_price"]');
+            if (input && input.value) {
+                input.value = input.value.replace(',', '.');
+            }
+        }
+
+        // Modal Categorías
         function openCategoriesModal() {
             fetch('/api/categories').then(r => r.json()).then(cats => {
                 const container = document.getElementById('categories-list-container');
                 container.innerHTML = '';
-                cats.forEach(c => {
+                const sorted = cats.filter(c => c !== 'Sin categorizar').sort((a,b) => a.localeCompare(b));
+                sorted.push('Sin categorizar');
+
+                sorted.forEach(c => {
                     const row = document.createElement('div');
                     row.className = 'flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-800/80 text-xs';
                     const isProtected = (c === 'Sin categorizar');
@@ -217,6 +373,31 @@
                 document.body.appendChild(form);
                 form.submit();
             }
+        }
+
+        // Modal Detalles de Comprobación
+        function showExecutionModal(id, date, resultJson, logOutput) {
+            document.getElementById('exec-modal-title').innerText = `Comprobación #${id} • ${date}`;
+            try {
+                const parsed = JSON.parse(resultJson);
+                document.getElementById('exec-modal-result').innerText = JSON.stringify(parsed, null, 2);
+            } catch(e) {
+                document.getElementById('exec-modal-result').innerText = resultJson || 'Sin datos de respuesta.';
+            }
+
+            const logCont = document.getElementById('exec-modal-log-container');
+            const logPre = document.getElementById('exec-modal-log');
+            if (logOutput && logOutput.trim()) {
+                logPre.innerText = logOutput;
+                logCont.style.display = 'block';
+            } else {
+                logCont.style.display = 'none';
+            }
+            document.getElementById('execution-details-modal').classList.remove('hidden');
+        }
+
+        function closeExecutionDetailsModal() {
+            document.getElementById('execution-details-modal').classList.add('hidden');
         }
 
         document.addEventListener('DOMContentLoaded', () => {
