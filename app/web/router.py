@@ -50,12 +50,16 @@ def create_script_from_form(
     plugin_type: str = Form(...),
     cron_expression: str = Form("*/30 * * * *"),
     cfg_item_name: str = Form(...),
+    cfg_wear: str = Form("Factory New"),
+    cfg_is_stattrak: Optional[str] = Form(None),
     cfg_target_price: Optional[float] = Form(None),
     cfg_currency: str = Form("EUR"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
         "item_name": cfg_item_name,
+        "wear": cfg_wear,
+        "is_stattrak": True if cfg_is_stattrak in ["on", "true", "1", "True"] else False,
         "target_price": cfg_target_price,
         "currency": cfg_currency
     }
@@ -88,7 +92,7 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
             if price is not None:
                 chart_data.append({
                     "date": exec.started_at.strftime("%d/%m %H:%M"),
-                    "price": float(price)
+                    "price": round(float(price), 2)
                 })
 
     return templates.TemplateResponse("script_detail.html", {
@@ -98,6 +102,48 @@ def script_detail_view(request: Request, script_id: int, db: Session = Depends(g
         "latest_execution": latest_execution,
         "chart_data": chart_data
     })
+
+@router.get("/scripts/{script_id}/edit", response_class=HTMLResponse)
+def edit_script_view(request: Request, script_id: int, db: Session = Depends(get_db)):
+    script = ScriptService.get_script_by_id(db, script_id)
+    if not script:
+        raise HTTPException(status_code=404, detail="Script no encontrado")
+    plugins = {p_id: p.metadata for p_id, p in registry.list_plugins().items()}
+    return templates.TemplateResponse("script_form.html", {
+        "request": request,
+        "plugins": plugins,
+        "script": script
+    })
+
+@router.post("/web/scripts/{script_id}/edit")
+def update_script_from_form(
+    script_id: int,
+    name: str = Form(...),
+    description: Optional[str] = Form(None),
+    cron_expression: str = Form("*/30 * * * *"),
+    cfg_item_name: str = Form(...),
+    cfg_wear: str = Form("Factory New"),
+    cfg_is_stattrak: Optional[str] = Form(None),
+    cfg_target_price: Optional[float] = Form(None),
+    cfg_currency: str = Form("EUR"),
+    db: Session = Depends(get_db)
+):
+    plugin_config = {
+        "item_name": cfg_item_name,
+        "wear": cfg_wear,
+        "is_stattrak": True if cfg_is_stattrak in ["on", "true", "1", "True"] else False,
+        "target_price": cfg_target_price,
+        "currency": cfg_currency
+    }
+
+    script_update = ScriptUpdate(
+        name=name,
+        description=description,
+        cron_expression=cron_expression,
+        config=plugin_config
+    )
+    ScriptService.update_script(db, script_id, script_update)
+    return RedirectResponse(url=f"/scripts/{script_id}", status_code=303)
 
 @router.post("/web/scripts/{script_id}/toggle", response_class=HTMLResponse)
 def toggle_script_web(request: Request, script_id: int, db: Session = Depends(get_db)):

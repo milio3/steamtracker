@@ -68,7 +68,7 @@
                             {% if exec.result %}
                                 {{ exec.result.data.item if exec.result.data else '' }}
                                 {% if exec.result.data and exec.result.data.price %}
-                                    - <strong class="text-emerald-400">{{ exec.result.data.price }} {{ exec.result.data.currency }}</strong>
+                                    - <strong class="text-emerald-400">{{ "%.2f"|format(exec.result.data.price|float) }} {{ exec.result.data.currency }}</strong>
                                 {% endif %}
                             {% elif exec.error_message %}
                                 <span class="text-rose-400">{{ exec.error_message[:40] }}...</span>
