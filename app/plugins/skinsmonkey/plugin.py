@@ -9,8 +9,7 @@ logger = logging.getLogger(__name__)
 
 class SteamMarketTrackerPlugin(BasePlugin):
     """
-    Plugin oficial para rastrear y monitorizar el precio más bajo en Steam Community Market
-    identificando inequívocamente el objeto mediante su enlace directo.
+    Plugin oficial para rastrear y monitorizar el precio más bajo en Steam Community Market.
     """
 
     @property
@@ -19,19 +18,19 @@ class SteamMarketTrackerPlugin(BasePlugin):
             id="skinsmonkey",
             name="Steam Community Market Tracker",
             description="Rastrea y monitoriza el precio más bajo disponible en Steam Community Market mediante su enlace directo.",
-            version="3.0.0",
+            version="3.1.0",
             author="M3Script Team",
             config_schema_fields={
                 "steam_url": {
                     "label": "Enlace del Objeto en Steam Market *",
                     "type": "text",
-                    "placeholder": "https://steamcommunity.com/market/listings/730/...",
+                    "placeholder": "https://steamcommunity.com/market/listings/...",
                     "required": True,
                     "default": ""
                 },
                 "target_price": {
                     "label": "Precio Objetivo (Alerta si el más bajo es <=)",
-                    "type": "number",
+                    "type": "text",
                     "placeholder": "Ej: 75.00",
                     "required": False,
                     "default": ""
@@ -69,8 +68,8 @@ class SteamMarketTrackerPlugin(BasePlugin):
         market_hash_name = info.get("market_hash_name")
         market_url = info.get("market_url")
         item_icon_url = info.get("item_icon_url") or validated_cfg.get("item_icon_url")
+        game_name = info.get("game_name") or validated_cfg.get("game_name", "Steam")
 
-        # Comprobar si se activa la alerta de precio objetivo
         alert_triggered = False
         if target_price is not None and lowest_price is not None and lowest_price <= float(target_price):
             alert_triggered = True
@@ -80,13 +79,15 @@ class SteamMarketTrackerPlugin(BasePlugin):
 
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-        logger.info(f"[Steam Market Tracker] Precio más bajo obtenido: {lowest_price:.2f} {currency} para '{market_hash_name}'")
+        logger.info(f"[Steam Market Tracker] Precio más bajo obtenido: {lowest_price:.2f} {currency} para '{market_hash_name}' ({game_name})")
 
         return {
             "success": True,
             "data": {
                 "item": market_hash_name,
                 "item_title": info.get("item_title", market_hash_name),
+                "game_name": game_name,
+                "appid": info.get("appid", 730),
                 "steam_url": market_url,
                 "item_icon_url": item_icon_url,
                 "price": lowest_price,

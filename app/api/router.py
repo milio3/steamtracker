@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
 
-from app.database.session import get_db
+from app.database.session import get_db, SessionLocal
 from app.schemas.script import ScriptCreate, ScriptUpdate, ScriptResponse
 from app.schemas.execution import ExecutionResponse
 from app.services.script_service import ScriptService
@@ -65,15 +66,21 @@ def toggle_script_state(script_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Script no encontrado")
     return script
 
-@router.post("/{script_id}/run", response_model=Dict[str, Any])
-def run_script_now(script_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+@router.post("/{script_id}/run")
+def run_script_now(script_id: int, db: Session = Depends(get_db)):
+    """
+    Ejecuta el script sincrónicamente para HTMX y devuelve el HTML de refresco instantáneo.
+    """
     script = ScriptService.get_script_by_id(db, script_id)
     if not script:
         raise HTTPException(status_code=404, detail="Script no encontrado")
     
-    # Ejecutamos de forma asíncrona mediante BackgroundTasks de FastAPI
-    background_tasks.add_task(execute_script, db, script_id)
-    return {"message": "Ejecución iniciada en segundo plano", "script_id": script_id}
+    execution = execute_script(db, script_id)
+    # Devolver encabezado HX-Refresh para recargar automáticamente la página y mostrar resultados
+    return HTMLResponse(
+        content="<span>Ejecutado con éxito</span>",
+        headers={"HX-Refresh": "true"}
+    )
 
 @router.get("/{script_id}/executions", response_model=List[ExecutionResponse])
 def get_script_executions(script_id: int, db: Session = Depends(get_db)):

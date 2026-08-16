@@ -21,7 +21,6 @@ class ScriptService:
 
     @staticmethod
     def create_script(db: Session, script_in: ScriptCreate) -> Script:
-        # Verificar que el objeto existe en Steam Community Market antes de añadirlo a la lista
         steam_url = script_in.config.get("steam_url")
         if not steam_url:
             raise ValueError("Debes proporcionar el enlace del objeto en Steam Community Market.")
@@ -31,14 +30,13 @@ class ScriptService:
         if not verification.get("exists"):
             raise ValueError(f"El objeto no pudo ser verificado en Steam Market: {verification.get('error', 'Enlace no válido.')}")
 
-        # Enriquecer la configuración con los datos canónicos verificados
         enriched_config = dict(script_in.config)
         enriched_config["market_hash_name"] = verification.get("market_hash_name")
         enriched_config["appid"] = verification.get("appid", 730)
+        enriched_config["game_name"] = verification.get("game_name", "Steam Game")
         enriched_config["item_icon_url"] = verification.get("item_icon_url")
         enriched_config["steam_url"] = verification.get("market_url", steam_url)
 
-        # Si el usuario no especificó nombre o dejó uno por defecto, usar el título oficial verificado
         name = script_in.name.strip()
         if not name or name.lower() in ["nuevo objeto", "steam item", ""]:
             name = verification.get("item_title", verification.get("market_hash_name"))
@@ -49,7 +47,7 @@ class ScriptService:
             plugin_type=script_in.plugin_type,
             cron_expression=script_in.cron_expression,
             config=enriched_config,
-            state=ScriptState.ACTIVE, # Por defecto activo en la lista de deseos
+            state=ScriptState.ACTIVE,
             next_run_at=compute_next_run(script_in.cron_expression)
         )
         db.add(db_script)
@@ -73,6 +71,8 @@ class ScriptService:
                 if not verification.get("exists"):
                     raise ValueError(f"Error al verificar en Steam Market: {verification.get('error')}")
                 update_data["config"]["market_hash_name"] = verification.get("market_hash_name")
+                update_data["config"]["appid"] = verification.get("appid", 730)
+                update_data["config"]["game_name"] = verification.get("game_name", "Steam Game")
                 update_data["config"]["item_icon_url"] = verification.get("item_icon_url")
                 update_data["config"]["steam_url"] = verification.get("market_url", steam_url)
 
@@ -122,17 +122,27 @@ class ScriptService:
 
     @staticmethod
     def get_dashboard_metrics(db: Session) -> Dict[str, Any]:
-        total_scripts = db.query(Script).count()
-        active_scripts = db.query(Script).filter(Script.state == ScriptState.ACTIVE).count()
-        inactive_scripts = db.query(Script).filter(Script.state == ScriptState.INACTIVE).count()
-        error_scripts = db.query(Script).filter(Script.state == ScriptState.ERROR).count()
+        scripts = db.query(Script).all()
+        total_scripts = len(scripts)
+        active_scripts = sum(1 for s in scripts if s.state == ScriptState.ACTIVE)
+        inactive_scripts = sum(1 for s in scripts if s.state == ScriptState.INACTIVE)
+        error_scripts = sum(1 for s in scripts if s.state == ScriptState.ERROR)
 
         recent_executions = db.query(Execution).order_by(Execution.started_at.desc()).limit(10).all()
         
+        # Agrupar scripts por nombre del juego
+        games_dict = {}
+        for s in scripts:
+            g_name = s.config.get("game_name", "Otros Juegos") if s.config else "Otros Juegos"
+            if g_name not in games_dict:
+                games_dict[g_name] = []
+            games_dict[g_name].append(s)
+
         return {
             "total_scripts": total_scripts,
             "active_scripts": active_scripts,
             "inactive_scripts": inactive_scripts,
             "error_scripts": error_scripts,
-            "recent_executions": recent_executions
+            "recent_executions": recent_executions,
+            "grouped_scripts": games_dict
         }

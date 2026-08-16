@@ -1,100 +1,122 @@
-<table class="min-w-full divide-y divide-slate-800 text-left text-sm">
-    <thead class="bg-slate-900/50">
-        <tr class="text-slate-400 font-medium text-xs uppercase">
-            <th class="py-3.5 px-6">Objeto & Enlace</th>
-            <th class="py-3.5 px-6">Estado</th>
-            <th class="py-3.5 px-6">Frecuencia</th>
-            <th class="py-3.5 px-6">Próxima Comprobación</th>
-            <th class="py-3.5 px-6 text-right">Acciones</th>
-        </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-800/60 text-slate-300">
-        {% for script in scripts %}
-        <tr class="hover:bg-slate-800/30 transition">
-            <td class="py-4 px-6">
+{% if metrics.grouped_scripts %}
+    {% for game_name, game_scripts in metrics.grouped_scripts.items() %}
+    <div class="border-b border-slate-800/80 last:border-b-0">
+        <!-- Cabecera de Grupo por Juego (Colapsable / Acordeón) -->
+        <details class="group/game" open>
+            <summary class="flex items-center justify-between px-6 py-3 bg-slate-950/80 hover:bg-slate-800/50 cursor-pointer list-none border-b border-slate-800/50 transition select-none">
                 <div class="flex items-center space-x-3">
-                    {% if script.config and script.config.item_icon_url %}
-                        <img src="{{ script.config.item_icon_url }}" class="w-10 h-10 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
-                    {% endif %}
-                    <div>
-                        <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-base transition block">
-                            {{ script.name }}
-                        </a>
-                        <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
-                            {% if script.config and script.config.steam_url %}
-                                <a href="{{ script.config.steam_url }}" target="_blank" rel="noopener noreferrer" class="text-sky-400/80 hover:text-sky-300 flex items-center">
-                                    Ver en Steam
-                                    <svg class="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                                </a>
-                            {% endif %}
-                            {% if script.config and script.config.target_price %}
-                                <span>&bull; Objetivo: <strong class="text-emerald-400" data-price-val="{{ script.config.target_price }}" data-price-curr="{{ script.config.currency or 'USD' }}">&le; {{ "%.2f"|format(script.config.target_price|float) }} {{ script.config.currency or 'USD' }}</strong></span>
-                            {% endif %}
-                        </div>
-                    </div>
+                    <span class="w-6 h-6 rounded bg-sky-950 border border-sky-800 flex items-center justify-center text-sky-400 font-bold text-xs">
+                        🎮
+                    </span>
+                    <span class="font-bold text-white text-sm tracking-wide">{{ game_name }}</span>
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                        {{ game_scripts|length }} {{ 'objeto' if game_scripts|length == 1 else 'objetos' }}
+                    </span>
                 </div>
-            </td>
-            <td class="py-4 px-6">
-                {% if script.state == 'ACTIVE' %}
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950 text-emerald-400 border border-emerald-800">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
-                        Monitorizando
-                    </span>
-                {% elif script.state == 'RUNNING' %}
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-950 text-amber-400 border border-amber-800">
-                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1.5 animate-spin"></span>
-                        Consultando...
-                    </span>
-                {% elif script.state == 'ERROR' %}
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-950 text-rose-400 border border-rose-800">
-                        Error
-                    </span>
-                {% else %}
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                        Pausado
-                    </span>
-                {% endif %}
-            </td>
-            <td class="py-4 px-6 font-mono text-xs text-slate-400">
-                {{ script.cron_expression }}
-            </td>
-            <td class="py-4 px-6 text-xs text-slate-400">
-                {% if script.next_run_at %}
-                    {{ script.next_run_at.strftime('%Y-%m-%d %H:%M:%S') }}
-                {% else %}
-                    <span class="text-slate-600">-</span>
-                {% endif %}
-            </td>
-            <td class="py-4 px-6 text-right space-x-2">
-                <!-- Botón Comprobar Ahora -->
-                <button 
-                    hx-post="/api/scripts/{{ script.id }}/run" 
-                    hx-swap="none"
-                    class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-800/60 transition"
-                    title="Comprobar precio más bajo ahora">
-                    <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
-                    Comprobar
-                </button>
+                <div class="flex items-center space-x-2 text-xs text-slate-400">
+                    <span class="text-[11px] group-open/game:hidden">Plegado (clic para ver)</span>
+                    <svg class="w-4 h-4 text-slate-400 group-open/game:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </div>
+            </summary>
 
-                <!-- Botón Pausar / Activar -->
-                <button 
-                    hx-post="/web/scripts/{{ script.id }}/toggle" 
-                    hx-target="#scripts-list"
-                    class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded {% if script.state == 'ACTIVE' %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% else %}bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border border-emerald-800{% endif %} transition">
-                    {% if script.state == 'ACTIVE' %}Pausar{% else %}Activar{% endif %}
-                </button>
+            <table class="min-w-full divide-y divide-slate-800 text-left text-sm">
+                <thead class="bg-slate-900/40">
+                    <tr class="text-slate-400 font-medium text-xs uppercase">
+                        <th class="py-3 px-6">Objeto & Enlace</th>
+                        <th class="py-3 px-6">Estado</th>
+                        <th class="py-3 px-6">Frecuencia</th>
+                        <th class="py-3 px-6">Próxima Consulta</th>
+                        <th class="py-3 px-6 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60 text-slate-300">
+                    {% for script in game_scripts %}
+                    <tr class="hover:bg-slate-800/30 transition">
+                        <td class="py-4 px-6">
+                            <div class="flex items-center space-x-3">
+                                {% if script.config and script.config.item_icon_url %}
+                                    <img src="{{ script.config.item_icon_url }}" class="w-10 h-10 object-contain rounded bg-slate-950 p-1 border border-slate-800 flex-shrink-0" alt="">
+                                {% endif %}
+                                <div>
+                                    <a href="/scripts/{{ script.id }}" class="font-bold text-white hover:text-sky-400 text-base transition block">
+                                        {{ script.name }}
+                                    </a>
+                                    <div class="text-xs text-slate-400 mt-0.5 flex items-center space-x-2">
+                                        {% if script.config and script.config.steam_url %}
+                                            <a href="{{ script.config.steam_url }}" target="_blank" rel="noopener noreferrer" class="text-sky-400/80 hover:text-sky-300 flex items-center">
+                                                Ver en Steam
+                                                <svg class="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                            </a>
+                                        {% endif %}
+                                        {% if script.config and script.config.target_price is not none %}
+                                            <span>&bull; Objetivo: <strong class="text-emerald-400" data-price-val="{{ script.config.target_price }}" data-price-curr="{{ script.config.currency or 'USD' }}">&le; {{ "%.2f"|format(script.config.target_price|float) }} {{ script.config.currency or 'USD' }}</strong></span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-4 px-6">
+                            {% if script.state == 'ACTIVE' %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950 text-emerald-400 border border-emerald-800">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
+                                    Monitorizando
+                                </span>
+                            {% elif script.state == 'RUNNING' %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-950 text-amber-400 border border-amber-800">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 mr-1.5 animate-spin"></span>
+                                    Consultando...
+                                </span>
+                            {% elif script.state == 'ERROR' %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-950 text-rose-400 border border-rose-800">
+                                    Error
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                                    Pausado
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-4 px-6 font-mono text-xs text-slate-400">
+                            {{ script.cron_expression }}
+                        </td>
+                        <td class="py-4 px-6 text-xs text-slate-400">
+                            {% if script.next_run_at %}
+                                {{ script.next_run_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                            {% else %}
+                                <span class="text-slate-600">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-4 px-6 text-right space-x-2">
+                            <!-- Botón Comprobar Ahora con auto-refresh -->
+                            <button 
+                                hx-post="/api/scripts/{{ script.id }}/run" 
+                                class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-800/60 transition"
+                                title="Comprobar precio más bajo ahora y actualizar">
+                                <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
+                                Comprobar
+                            </button>
 
-                <a href="/scripts/{{ script.id }}" class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                    Detalles
-                </a>
-            </td>
-        </tr>
-        {% else %}
-        <tr>
-            <td colspan="5" class="py-8 text-center text-slate-500">
-                No tienes ningún objeto en tu lista de deseos de Steam Market. Haz clic en "+ Rastrear Objeto" para pegar el enlace.
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+                            <!-- Botón Pausar / Activar -->
+                            <button 
+                                hx-post="/web/scripts/{{ script.id }}/toggle" 
+                                hx-target="#scripts-list"
+                                class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded {% if script.state == 'ACTIVE' %}bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700{% else %}bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border border-emerald-800{% endif %} transition">
+                                {% if script.state == 'ACTIVE' %}Pausar{% else %}Activar{% endif %}
+                            </button>
+
+                            <a href="/scripts/{{ script.id }}" class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                                Detalles
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </details>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="py-12 text-center text-slate-500 text-sm">
+        No tienes ningún objeto en tu lista de deseos de Steam Market. Haz clic en "+ Rastrear Objeto" para pegar el enlace.
+    </div>
+{% endif %}
