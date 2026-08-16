@@ -20,8 +20,10 @@ logger = logging.getLogger("m3script.api")
 async def lifespan(app: FastAPI):
     # Inicialización en el arranque
     logger.info("Iniciando M3Script API & Web...")
-    # Crear tablas en SQLite si no existen
+    # Crear tablas en SQLite si no existen y auto-migrar columnas
     Base.metadata.create_all(bind=engine)
+    from app.database.session import auto_migrate_db
+    auto_migrate_db()
     # Autodescubrimiento de plugins
     registry.discover_plugins()
     logger.info(f"Plugins registrados: {list(registry.list_plugins().keys())}")

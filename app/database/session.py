@@ -31,6 +31,20 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+def auto_migrate_db():
+    """Comprueba y añade columnas faltantes automáticamente en SQLite."""
+    try:
+        with engine.connect() as conn:
+            # Comprobar si existe tabla scripts
+            res = conn.exec_driver_sql("PRAGMA table_info(scripts)").fetchall()
+            if res:
+                cols = [r[1] for r in res]
+                if "category" not in cols:
+                    conn.exec_driver_sql("ALTER TABLE scripts ADD COLUMN category VARCHAR(100) DEFAULT 'Sin categorizar' NOT NULL")
+                    conn.commit()
+    except Exception:
+        pass
+
 def get_db():
     """Generador de sesión SQLAlchemy para FastAPI y Workers"""
     db = SessionLocal()
