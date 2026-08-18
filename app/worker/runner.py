@@ -92,6 +92,10 @@ def execute_script(db: Session, script_id: int, trigger_type: str = "MANUAL") ->
     try:
         plugin = registry.get(script.plugin_type)
         if not plugin:
+            registry.discover_plugins()
+            plugin = registry.get(script.plugin_type)
+
+        if not plugin:
             raise RuntimeError(f"El tipo de plugin '{script.plugin_type}' no está registrado.")
 
         logger.info(f"Iniciando ejecución de script '{script.name}' ({script.plugin_type})...")

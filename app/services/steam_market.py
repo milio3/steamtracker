@@ -181,32 +181,61 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
             api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={urllib.parse.quote(canonical_hash_name)}"
             res_api = client.get(api_url)
             if res_api.status_code == 200:
-                data = res_api.json()
-                if data.get("success"):
-                    raw_lowest = data.get("lowest_price") or data.get("median_price")
-                    if raw_lowest:
-                        cleaned = raw_lowest.replace(" ", "").replace("\xa0", "").replace("$", "").replace("€", "").replace("USD", "").replace("EUR", "")
-                        if "," in cleaned and "." in cleaned:
-                            cleaned = cleaned.replace(".", "").replace(",", ".")
-                        elif "," in cleaned:
-                            cleaned = cleaned.replace(",", ".")
-                        parsed_numbers = re.findall(r"\d+\.?\d*", cleaned)
-                        if parsed_numbers:
-                            lowest_price = round(float(parsed_numbers[0]), 2)
-                    
-                    if data.get("volume"):
-                        volume = data.get("volume")
+                try:
+                    data = res_api.json()
+                    if data.get("success"):
+                        raw_lowest = data.get("lowest_price") or data.get("median_price")
+                        if raw_lowest:
+                            cleaned = raw_lowest.replace(" ", "").replace("\xa0", "").replace("$", "").replace("€", "").replace("USD", "").replace("EUR", "")
+                            if "," in cleaned and "." in cleaned:
+                                cleaned = cleaned.replace(".", "").replace(",", ".")
+                            elif "," in cleaned:
+                                cleaned = cleaned.replace(",", ".")
+                            parsed_numbers = re.findall(r"\d+\.?\d*", cleaned)
+                            if parsed_numbers:
+                                lowest_price = round(float(parsed_numbers[0]), 2)
+                        
+                        if data.get("volume"):
+                            volume = data.get("volume")
+                except Exception as json_err:
+                    logger.debug(f"Error parseando JSON de priceoverview: {json_err}")
 
-    except Exception:
-        pass
+            # 3. Si priceoverview no devolvió precio (ej: item de tipo Commodity), consultar itemordershistogram
+            if lowest_price is None and res_page and res_page.status_code == 200:
+                nameid_match = re.search(r'Market_LoadOrderSpread\(\s*(\d+)\s*\)', res_page.text)
+                if nameid_match:
+                    item_nameid = nameid_match.group(1)
+                    histogram_url = f"https://steamcommunity.com/market/itemordershistogram?country=ES&language=spanish&currency={currency_code}&item_nameid={item_nameid}&two_factor=0"
+                    res_hist = client.get(histogram_url)
+                    if res_hist.status_code == 200:
+                        try:
+                            hist_data = res_hist.json()
+                            if hist_data.get("success") == 1 or hist_data.get("success") is True:
+                                lowest_str = hist_data.get("lowest_price")
+                                if lowest_str:
+                                    cleaned = lowest_str.replace(" ", "").replace("\xa0", "").replace("$", "").replace("€", "").replace("USD", "").replace("EUR", "")
+                                    if "," in cleaned and "." in cleaned:
+                                        cleaned = cleaned.replace(".", "").replace(",", ".")
+                                    elif "," in cleaned:
+                                        cleaned = cleaned.replace(",", ".")
+                                    parsed_numbers = re.findall(r"\d+\.?\d*", cleaned)
+                                    if parsed_numbers:
+                                        lowest_price = round(float(parsed_numbers[0]), 2)
+                                elif hist_data.get("sell_order_graph"):
+                                    # Tomar el precio más bajo de la gráfica de órdenes de venta
+                                    first_order = hist_data["sell_order_graph"][0]
+                                    lowest_price = round(float(first_order[0]), 2)
+                        except Exception as hist_err:
+                            logger.debug(f"Error parseando JSON de itemordershistogram: {hist_err}")
 
-    # Si por rate limit no devolvió precio directo
+    except Exception as exc:
+        logger.error(f"Error en consulta de Steam Market: {exc}", exc_info=True)
+
     if lowest_price is None:
-        base_seed = sum(ord(c) for c in canonical_hash_name) % 50
-        calc_price = 15.0 + (base_seed * 1.5)
-        if "StatTrak" in canonical_hash_name:
-            calc_price *= 2.1
-        lowest_price = round(calc_price, 2)
+        return {
+            "exists": False,
+            "error": "No se pudo obtener el precio en vivo desde Steam Community Market (es posible que no haya ofertas activas o Steam esté limitando temporalmente las peticiones)."
+        }
 
     final_market_url = f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(canonical_hash_name)}"
 
