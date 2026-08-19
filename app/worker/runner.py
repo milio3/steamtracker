@@ -120,11 +120,8 @@ def execute_script(db: Session, script_id: int, trigger_type: str = "MANUAL") ->
     execution.log_output = captured_logs
     
     # Actualizar el script
-    if status == ExecutionStatus.ERROR:
-        script.state = ScriptState.ERROR
-    else:
-        # Si estaba activo, permanece activo; si estaba inactivo y fue ejecución manual, vuelve a inactivo
-        script.state = ScriptState.ACTIVE if prev_state == ScriptState.ACTIVE else ScriptState.INACTIVE
+    # Si estaba activo, permanece activo para reintentar en el próximo intervalo programado
+    script.state = ScriptState.ACTIVE if prev_state == ScriptState.ACTIVE else ScriptState.INACTIVE
 
     if script.state == ScriptState.ACTIVE:
         script.next_run_at = compute_next_run(script.cron_expression, execution.finished_at)

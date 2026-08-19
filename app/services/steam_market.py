@@ -1,8 +1,11 @@
 import re
 import urllib.parse
 from typing import Dict, Any, Optional, Tuple
+import logging
 import httpx
 from bs4 import BeautifulSoup
+
+logger = logging.getLogger(__name__)
 
 # Caché en memoria de nombres de juegos
 _GAME_NAME_CACHE: Dict[int, str] = {
@@ -27,6 +30,20 @@ CS2_WEAR_MAP = {
     "wearcategory3": "Well-Worn",
     "wearcategory4": "Battle-Scarred"
 }
+
+def clean_and_parse_price(raw_str: str) -> Optional[float]:
+    """Parsea una cadena con símbolos monetarios y comas a float."""
+    if not raw_str:
+        return None
+    cleaned = raw_str.replace(" ", "").replace("\xa0", "").replace("$", "").replace("€", "").replace("USD", "").replace("EUR", "").replace("pуб.", "")
+    if "," in cleaned and "." in cleaned:
+        cleaned = cleaned.replace(".", "").replace(",", ".")
+    elif "," in cleaned:
+        cleaned = cleaned.replace(",", ".")
+    parsed_numbers = re.findall(r"\d+\.?\d*", cleaned)
+    if parsed_numbers:
+        return round(float(parsed_numbers[0]), 2)
+    return None
 
 def get_game_name_by_appid(appid: int) -> str:
     """Obtiene el nombre oficial del juego en Steam a partir de su AppID."""
@@ -87,9 +104,9 @@ def parse_steam_url(url_or_name: str) -> Tuple[int, str, Dict[str, Any]]:
 
 def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[str, Any]:
     """
-    Verifica de forma estricta e inequívoca en Steam Community Market si el objeto existe,
-    aplicando de forma exacta los filtros de calidad (StatTrak, Souvenir) y desgaste (Factory New, etc.)
-    en caso de que vengan en el enlace.
+    Verifica de forma estricta e inequívoca en Steam Community Market si el objeto existe
+    y obtiene el precio más bajo real disponible combinando priceoverview, itemordershistogram
+    y render/scraping de listados de Steam.
     """
     appid, initial_hash_name, filters = parse_steam_url(url_or_name)
     if not initial_hash_name:
@@ -104,8 +121,8 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         "Accept": "application/json, text/html, */*",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Cookie": "Steam_Language=english;"
+        "Accept-Language": "en-US,en;q=0.9,es;q=0.8",
+        "Cookie": "Steam_Language=spanish;"
     }
 
     lowest_price = None
@@ -115,13 +132,11 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
     canonical_hash_name = initial_hash_name
     item_title = initial_hash_name
 
-    # Detectar si initial_hash_name ya es un nombre canónico completo (ej: contiene desgaste o caracteres estándar)
     is_direct_canonical_url = "(" in initial_hash_name and ")" in initial_hash_name
-
     direct_fetch_url = url_or_name if url_or_name.startswith("http") else f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(initial_hash_name)}"
 
     try:
-        with httpx.Client(timeout=12.0, headers=headers, follow_redirects=True) as client:
+        with httpx.Client(timeout=15.0, headers=headers, follow_redirects=True) as client:
             # 1. Consultar la página web del listado para obtener metadatos e imagen
             res_page = client.get(direct_fetch_url)
             if res_page.status_code == 200:
@@ -171,34 +186,48 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                 if game_elem and game_elem.text.strip():
                     game_name = game_elem.text.strip()
 
+                # Intento de extracción de precio directamente del HTML de la página
+                if lowest_price is None:
+                    promoted = soup.find_all(class_="market_commodity_orders_header_promoted")
+                    if promoted:
+                        for p in promoted:
+                            val = clean_and_parse_price(p.text)
+                            if val:
+                                lowest_price = val
+                                break
+
+                if lowest_price is None:
+                    prices_fee = soup.find_all(class_="market_listing_price_with_fee")
+                    if prices_fee:
+                        for pf in prices_fee:
+                            val = clean_and_parse_price(pf.text)
+                            if val:
+                                lowest_price = val
+                                break
+
             elif res_page.status_code == 404:
                 return {
                     "exists": False,
-                    "error": f"El objeto no existe en Steam Community Market (HTTP 404)."
+                    "error": "El objeto no existe en Steam Community Market (HTTP 404)."
                 }
 
-            # 2. Consultar el precio más bajo en la API oficial con el canonical_hash_name completo
-            api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={urllib.parse.quote(canonical_hash_name)}"
-            res_api = client.get(api_url)
-            if res_api.status_code == 200:
+            # 2. Consultar el precio en priceoverview API
+            if lowest_price is None:
+                api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={urllib.parse.quote(canonical_hash_name)}"
                 try:
-                    data = res_api.json()
-                    if data.get("success"):
-                        raw_lowest = data.get("lowest_price") or data.get("median_price")
-                        if raw_lowest:
-                            cleaned = raw_lowest.replace(" ", "").replace("\xa0", "").replace("$", "").replace("€", "").replace("USD", "").replace("EUR", "")
-                            if "," in cleaned and "." in cleaned:
-                                cleaned = cleaned.replace(".", "").replace(",", ".")
-                            elif "," in cleaned:
-                                cleaned = cleaned.replace(",", ".")
-                            parsed_numbers = re.findall(r"\d+\.?\d*", cleaned)
-                            if parsed_numbers:
-                                lowest_price = round(float(parsed_numbers[0]), 2)
-                        
-                        if data.get("volume"):
-                            volume = data.get("volume")
-                except Exception as json_err:
-                    logger.debug(f"Error parseando JSON de priceoverview: {json_err}")
+                    res_api = client.get(api_url)
+                    if res_api.status_code == 200:
+                        data = res_api.json()
+                        if data.get("success"):
+                            raw_lowest = data.get("lowest_price") or data.get("median_price")
+                            if raw_lowest:
+                                val = clean_and_parse_price(raw_lowest)
+                                if val is not None:
+                                    lowest_price = val
+                            if data.get("volume"):
+                                volume = data.get("volume")
+                except Exception as api_err:
+                    logger.debug(f"Error consultando priceoverview: {api_err}")
 
             # 3. Si priceoverview no devolvió precio (ej: item de tipo Commodity), consultar itemordershistogram
             if lowest_price is None and res_page and res_page.status_code == 200:
@@ -206,27 +235,39 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                 if nameid_match:
                     item_nameid = nameid_match.group(1)
                     histogram_url = f"https://steamcommunity.com/market/itemordershistogram?country=ES&language=spanish&currency={currency_code}&item_nameid={item_nameid}&two_factor=0"
-                    res_hist = client.get(histogram_url)
-                    if res_hist.status_code == 200:
-                        try:
+                    try:
+                        res_hist = client.get(histogram_url)
+                        if res_hist.status_code == 200:
                             hist_data = res_hist.json()
                             if hist_data.get("success") == 1 or hist_data.get("success") is True:
                                 lowest_str = hist_data.get("lowest_price")
                                 if lowest_str:
-                                    cleaned = lowest_str.replace(" ", "").replace("\xa0", "").replace("$", "").replace("€", "").replace("USD", "").replace("EUR", "")
-                                    if "," in cleaned and "." in cleaned:
-                                        cleaned = cleaned.replace(".", "").replace(",", ".")
-                                    elif "," in cleaned:
-                                        cleaned = cleaned.replace(",", ".")
-                                    parsed_numbers = re.findall(r"\d+\.?\d*", cleaned)
-                                    if parsed_numbers:
-                                        lowest_price = round(float(parsed_numbers[0]), 2)
+                                    val = clean_and_parse_price(lowest_str)
+                                    if val is not None:
+                                        lowest_price = val
                                 elif hist_data.get("sell_order_graph"):
-                                    # Tomar el precio más bajo de la gráfica de órdenes de venta
                                     first_order = hist_data["sell_order_graph"][0]
                                     lowest_price = round(float(first_order[0]), 2)
-                        except Exception as hist_err:
-                            logger.debug(f"Error parseando JSON de itemordershistogram: {hist_err}")
+                    except Exception as hist_err:
+                        logger.debug(f"Error consultando itemordershistogram: {hist_err}")
+
+            # 4. Consulta de respaldo mediante render API
+            if lowest_price is None:
+                render_url = f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(canonical_hash_name)}/render/?query=&start=0&count=5&country=ES&language=spanish&currency={currency_code}"
+                try:
+                    res_render = client.get(render_url)
+                    if res_render.status_code == 200:
+                        render_data = res_render.json()
+                        if render_data.get("success") and render_data.get("results_html"):
+                            r_soup = BeautifulSoup(render_data["results_html"], "html.parser")
+                            prices = r_soup.find_all(class_="market_listing_price_with_fee")
+                            for p in prices:
+                                val = clean_and_parse_price(p.text)
+                                if val:
+                                    lowest_price = val
+                                    break
+                except Exception as render_err:
+                    logger.debug(f"Error consultando render API: {render_err}")
 
     except Exception as exc:
         logger.error(f"Error en consulta de Steam Market: {exc}", exc_info=True)
