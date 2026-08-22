@@ -272,12 +272,6 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
     except Exception as exc:
         logger.error(f"Error en consulta de Steam Market: {exc}", exc_info=True)
 
-    if lowest_price is None:
-        return {
-            "exists": False,
-            "error": "No se pudo obtener el precio en vivo desde Steam Community Market (es posible que no haya ofertas activas o Steam esté limitando temporalmente las peticiones)."
-        }
-
     final_market_url = f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(canonical_hash_name)}"
 
     return {
@@ -291,5 +285,6 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
         "volume": volume,
         "item_icon_url": item_icon_url,
         "market_url": final_market_url,
-        "original_url": url_or_name
+        "original_url": url_or_name,
+        "error": "No se pudo obtener el precio en vivo inmediatamente desde Steam (es posible que no haya ofertas activas o Steam esté limitando temporalmente las peticiones). Se reintentará en el próximo ciclo automático." if lowest_price is None else None
     }

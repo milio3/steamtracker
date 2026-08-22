@@ -61,8 +61,9 @@ class SteamMarketTrackerPlugin(BasePlugin):
         logger.info(f"[Steam Market Tracker] Comprobando precio más bajo para URL: {steam_url} ({currency})...")
 
         info = verify_steam_market_item(steam_url, currency=currency)
-        if not info.get("exists"):
-            raise ValueError(info.get("error", "No se pudo verificar la existencia del objeto en Steam Market."))
+        if not info.get("exists") or info.get("lowest_price") is None:
+            err_msg = info.get("error") or "No se pudo obtener el precio en vivo desde Steam Community Market (es posible que no haya ofertas activas o Steam esté limitando temporalmente las peticiones)."
+            raise ValueError(err_msg)
 
         lowest_price = info.get("lowest_price")
         market_hash_name = info.get("market_hash_name")

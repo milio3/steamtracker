@@ -53,13 +53,18 @@ steamtracker.db-shm
 # Guías y documentación de convenciones privadas
 guia_proyectos_fastapi_docker_rpi.md
 
-# Scripts de mantenimiento y pruebas locales
+# Herramientas y scripts de desarrollo local
+/tools/
+/scripts/
 deploy_*.py
 inspect_*.py
 clean_*.py
 reactivate_*.py
 test_*.py
 rpi_*.py
+check_*.py
+migrate_*.py
+quick_*.py
 !tests/
 !tests/**
 
