@@ -73,11 +73,14 @@ def delete_category_web(name: str = Form(...), request: Request = None, db: Sess
 @router.get("/scripts/new", response_class=HTMLResponse)
 def new_script_view(request: Request, db: Session = Depends(get_db)):
     categories = ScriptService.get_all_categories(db)
-    return templates.TemplateResponse("script_form.html", {
-        "request": request,
-        "script": None,
-        "categories": categories
-    })
+    return templates.TemplateResponse(
+        request=request,
+        name="script_form.html",
+        context={
+            "script": None,
+            "categories": categories
+        }
+    )
 
 @router.post("/web/scripts/create")
 def create_script_from_form(
@@ -108,19 +111,23 @@ def create_script_from_form(
         return RedirectResponse(url=f"/scripts/{new_script.id}", status_code=303)
     except ValueError as e:
         categories = ScriptService.get_all_categories(db)
-        return templates.TemplateResponse("script_form.html", {
-            "request": request,
-            "error": str(e),
-            "categories": categories,
-            "form_data": {
-                "steam_url": steam_url,
-                "name": name,
-                "category": category,
-                "cron_expression": cron_expression,
-                "target_price": target_price,
-                "currency": currency
-            }
-        }, status_code=400)
+        return templates.TemplateResponse(
+            request=request,
+            name="script_form.html",
+            context={
+                "error": str(e),
+                "categories": categories,
+                "form_data": {
+                    "steam_url": steam_url,
+                    "name": name,
+                    "category": category,
+                    "cron_expression": cron_expression,
+                    "target_price": target_price,
+                    "currency": currency
+                }
+            },
+            status_code=400
+        )
 
 @router.get("/scripts/{script_id}", response_class=HTMLResponse)
 def script_detail_view(request: Request, script_id: int, page: int = 1, db: Session = Depends(get_db)):
