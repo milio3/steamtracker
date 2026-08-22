@@ -159,7 +159,8 @@ docker compose down
 
 ## 💾 Persistencia y Backups
 
-La base de datos SQLite (`steamtracker.db`) se almacena en el volumen persistente de Docker `trackerdata` (mapeado en `/app/data`).
+La base de datos SQLite (`steamtracker.db`) se almacena de forma persistente en el sistema mediante el bind mount explícito:
+`/mnt/dietpi_userdata/apps/steamtracker/data:/app/data`
 
 Para realizar una copia de seguridad consistente de la base de datos:
 

@@ -15,7 +15,7 @@ services:
       - AUTH_PASSWORD=${AUTH_PASSWORD:-changeme123}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
     volumes:
-      - trackerdata:/app/data
+      - /mnt/dietpi_userdata/apps/steamtracker/data:/app/data
 
   worker:
     build:
@@ -28,10 +28,6 @@ services:
       - DATABASE_URL=sqlite:////app/data/steamtracker.db
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
     volumes:
-      - trackerdata:/app/data
+      - /mnt/dietpi_userdata/apps/steamtracker/data:/app/data
     depends_on:
       - web
-
-volumes:
-  trackerdata:
-    driver: local

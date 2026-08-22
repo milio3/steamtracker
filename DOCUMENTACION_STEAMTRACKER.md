@@ -113,7 +113,7 @@ La migración a la Raspberry Pi 4 (`127.0.0.1`) se realizó mediante los siguien
 - Utilizando Docker Compose en la Pi, se compilaron las imágenes nativas `steamtracker-web` y `steamtracker-worker` basadas en `python:3.11-slim` para la arquitectura `aarch64`.
 
 ### 3. Persistencia de Datos
-- Se configuró un volumen Docker persistente denominado `trackerdata` montado en `/app/data`, asegurando que todos los cambios, categorías, objetos nuevos y precios se mantengan a salvo ante reinicios de la máquina o de los contenedores.
+- Se configuró el bind mount explícito persistente en `/mnt/dietpi_userdata/apps/steamtracker/data` montado en `/app/data`, asegurando que todos los cambios, categorías, objetos nuevos y precios se mantengan a salvo en el almacenamiento del sistema DietPi ante reinicios de la máquina o de los contenedores.
 
 ---
 
