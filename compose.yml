@@ -1,0 +1,37 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: steamtracker_web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - ENV=production
+      - DATABASE_URL=sqlite:////app/data/steamtracker.db
+      - AUTH_ENABLED=${AUTH_ENABLED:-false}
+      - AUTH_USERNAME=${AUTH_USERNAME:-admin}
+      - AUTH_PASSWORD=${AUTH_PASSWORD:-changeme123}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - trackerdata:/app/data
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: steamtracker_worker
+    restart: unless-stopped
+    environment:
+      - ENV=production
+      - DATABASE_URL=sqlite:////app/data/steamtracker.db
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - trackerdata:/app/data
+    depends_on:
+      - web
+
+volumes:
+  trackerdata:
+    driver: local

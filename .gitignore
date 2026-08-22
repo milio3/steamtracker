@@ -1,5 +1,6 @@
 # Python
 __pycache__/
+*/__pycache__/
 *.py[cod]
 *$py.class
 *.so
@@ -48,6 +49,18 @@ steamtracker.db-shm
 .idea/
 *.swp
 *.swo
+
+# Guías y documentación de convenciones privadas
+guia_proyectos_fastapi_docker_rpi.md
+
+# Scripts de mantenimiento y pruebas locales
+deploy_*.py
+inspect_*.py
+clean_*.py
+reactivate_*.py
+test_*.py
+!tests/
+!tests/**
 
 # OS
 .DS_Store

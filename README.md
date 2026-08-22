@@ -1,10 +1,10 @@
 # SteamTracker 🎯
 
-Plataforma web self-hosted ligera, moderna y extensible diseñada para el **seguimiento, monitorización y búsqueda automática del precio más bajo** de objetos en **Steam Community Market** (CS2, Dota 2, Rust, TF2 y cualquier juego de Steam).
+Plataforma web self-hosted ligera, moderna y extensible diseñada para el **seguimiento, monitorización periódica y búsqueda automática del precio más bajo** de objetos en **Steam Community Market** (CS2, Dota 2, Rust, TF2 y cualquier juego de Steam).
 
 Permite definir alertas por precio objetivo, organizar los objetos por categorías personalizables con colores, cambiar de moneda al vuelo (EUR / USD), registrar el historial de consultas y visualizar la evolución histórica de precios mediante gráficos interactivos.
 
-Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4** mediante **Docker / Docker Compose**.
+Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4 / DietPi** mediante **Docker** y **Docker Compose**.
 
 ---
 
@@ -25,6 +25,7 @@ Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4** m
   - Comprobaciones automáticas en segundo plano según frecuencias seleccionables (5 min, 15 min, 30 min, 1 hora, 8 horas, 1 día, 1 semana).
   - Ejecuciones manuales instantáneas con cálculo exacto del próximo intervalo de consulta.
   - Registro claro de comprobaciones automáticas (`Auto`) y manuales (`Manual`).
+  - Resiliencia continua: las consultas fallidas por rate-limit no desactivan la monitorización periódica.
 - 📊 **Historial y Gráficas Interactivas**:
   - Visualización del historial de comprobaciones paginado y con numeración relativa por objeto.
   - Gráficos de evolución temporal de precios con **Chart.js** y línea de precio objetivo.
@@ -34,7 +35,7 @@ Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4** m
   - Frontend reactivo sin Node.js en producción usando **Jinja2** + **HTMX** + **TailwindCSS**.
   - Scheduler ligero con **APScheduler**.
 - 🛡️ **Seguridad y Persistencia**:
-  - Autenticación Básica HTTP configurable mediante variables de entorno.
+  - Autenticación Básica HTTP opcional configurable mediante variables de entorno (`AUTH_ENABLED=false` por defecto).
   - Base de datos persistente mediante volúmenes Docker.
 
 ---
@@ -45,11 +46,12 @@ Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4** m
 steamtracker/
 ├── app/
 │   ├── api/                  # Endpoints REST de la API (/api/scripts, /api/categories)
-│   ├── auth/                 # Autenticación Básica HTTP
+│   ├── auth/                 # Autenticación Básica HTTP opcional
 │   ├── database/             # Conexión SQLAlchemy y optimización SQLite en modo WAL
 │   ├── models/               # Modelos de base de datos (Script, Execution, Category)
 │   ├── schemas/              # Validaciones y esquemas Pydantic v2
 │   ├── services/             # Lógica de negocio, consultas a Steam y métricas
+│   ├── utils/                # Utilidades de fecha y zona horaria
 │   ├── web/                  # Rutas Jinja2, controladores web y componentes HTMX
 │   │   └── templates/        # Vistas HTML, componentes interactivos y Chart.js
 │   ├── worker/               # Proceso Worker independiente con APScheduler
@@ -60,45 +62,110 @@ steamtracker/
 ├── tests/                    # Tests unitarios con Pytest
 ├── Dockerfile.web            # Imagen Docker para el servidor Web y la API
 ├── Dockerfile.worker         # Imagen Docker para el Worker de comprobación automática
-├── docker-compose.yml        # Orquestación de servicios Web y Worker
+├── compose.yml               # Orquestación de servicios Web y Worker (Docker Compose v2)
+├── docker-compose.yml        # Alias de compatibilidad para Compose / Portainer
+├── .dockerignore             # Exclusión de archivos temporales de las imágenes Docker
 ├── requirements.txt          # Dependencias Python
-└── .env.example              # Plantilla de variables de entorno
+├── .env.example              # Plantilla de variables de entorno
+└── DOCUMENTACION_STEAMTRACKER.md # Documentación técnica detallada
 ```
 
 ---
 
-## 🚀 Despliegue con Docker Compose (Raspberry Pi 4 / Servidores)
+## ⚙️ Variables de Entorno (`.env`)
 
-### 1. Clonar el repositorio y configurar variables de entorno
+Copia `.env.example` a `.env` para personalizar tu configuración:
 
-```bash
-git clone https://github.com/milio3/steamtracker.git
-cd steamtracker
-cp .env.example .env
-```
-
-Edita `.env` si deseas habilitar autenticación o cambiar credenciales:
 ```env
-AUTH_ENABLED=true
+# Entorno y Logging
+ENV=production
+LOG_LEVEL=INFO
+
+# Seguridad / Autenticación Básica (false = acceso directo sin login)
+AUTH_ENABLED=false
 AUTH_USERNAME=admin
-AUTH_PASSWORD=tu_password_seguro
+AUTH_PASSWORD=changeme123
+
+# Base de Datos (Persistencia SQLite)
+DATABASE_URL=sqlite:////app/data/steamtracker.db
+
+# Puerto del Host
 PORT=8000
 ```
 
-### 2. Levantar los contenedores
+---
+
+## 🚀 Despliegue en Raspberry Pi / DietPi (Docker Compose)
+
+### 1. Instalación Inicial
+
+Siguiendo la convención recomendada para DietPi:
 
 ```bash
-docker-compose up -d --build
+# Crear directorio de la aplicación
+sudo mkdir -p /opt/apps
+cd /opt/apps
+
+# Clonar repositorio
+git clone https://github.com/milio3/steamtracker.git steamtracker
+cd steamtracker
+
+# Configurar entorno
+cp .env.example .env
+
+# Construir y arrancar servicios en segundo plano
+docker compose up -d --build
 ```
 
-La plataforma estará accesible en:
-- **Panel Web**: `http://localhost:8000` (o la IP de tu Raspberry Pi: `http://192.168.1.X:8000`)
-- **Documentación OpenAPI / Swagger**: `http://localhost:8000/docs`
+### 2. Acceso al Servicio
+- **Panel Web**: `http://<IP_DE_TU_RASPBERRY>:8000` (Ej: `http://127.0.0.1:8000`)
+- **Healthcheck**: `http://<IP_DE_TU_RASPBERRY>:8000/health`
+- **Documentación OpenAPI / Swagger**: `http://<IP_DE_TU_RASPBERRY>:8000/docs`
 
-### 3. Ver logs en tiempo real
+---
+
+## 🔄 Actualización desde GitHub
+
+Para aplicar nuevas versiones y cambios en producción:
 
 ```bash
-docker-compose logs -f
+cd /opt/apps/steamtracker
+git pull origin main
+docker compose up -d --build
+```
+
+---
+
+## 📋 Comandos Útiles de Mantenimiento
+
+```bash
+# Ver estado de los contenedores
+docker compose ps
+
+# Ver logs de la aplicación web en tiempo real
+docker compose logs -f web
+
+# Ver logs del worker de comprobación automática
+docker compose logs -f worker
+
+# Reiniciar servicios
+docker compose restart
+
+# Detener servicios
+docker compose down
+```
+
+---
+
+## 💾 Persistencia y Backups
+
+La base de datos SQLite (`steamtracker.db`) se almacena en el volumen persistente de Docker `trackerdata` (mapeado en `/app/data`).
+
+Para realizar una copia de seguridad consistente de la base de datos:
+
+```bash
+# Copiar base de datos desde el contenedor en ejecución
+docker cp steamtracker_web:/app/data/steamtracker.db /tmp/steamtracker_backup_$(date +%Y%m%d_%H%M%S).db
 ```
 
 ---
@@ -108,8 +175,10 @@ docker-compose logs -f
 ```bash
 # 1. Crear y activar entorno virtual
 python -m venv .venv
-source .venv/bin/activate  # En Linux/Mac
-# .venv\Scripts\activate   # En Windows
+# En Linux/Mac:
+source .venv/bin/activate
+# En Windows (PowerShell):
+.venv\Scripts\Activate.ps1
 
 # 2. Instalar dependencias
 pip install -r requirements.txt
@@ -120,7 +189,7 @@ uvicorn app.main:app --reload --port 8000
 # 4. En otra terminal, ejecutar Worker / Scheduler
 python -m app.worker.main
 
-# 5. Ejecutar tests
+# 5. Ejecutar batería de tests
 python -m pytest
 ```
 
