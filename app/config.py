@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     
+    # Raspberry Pi (Configuración de conexión para scripts de desarrollo)
+    RPI_HOST: str = "127.0.0.1"
+    RPI_PORT: int = 22
+    RPI_USER: str = "root"
+    RPI_PASSWORD: str = ""
+    RPI_APP_DIR: str = "/opt/steamtracker"
+    
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 settings = Settings()

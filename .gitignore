@@ -59,6 +59,7 @@ inspect_*.py
 clean_*.py
 reactivate_*.py
 test_*.py
+rpi_*.py
 !tests/
 !tests/**
 
