@@ -167,11 +167,18 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-800 pt-3">
                     <div>
                         <label for="modal_target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1 whitespace-nowrap">
-                            Precio Objetivo (&le;)
+                            Precio Objetivo
                         </label>
-                        <input type="text" inputmode="decimal" id="modal_target_price" name="target_price" 
-                               placeholder="Ej: 80,00" 
-                               class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium">
+                        <div class="flex items-center space-x-1.5">
+                            <select id="modal_target_price_condition" name="target_price_condition"
+                                    class="h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-2 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-semibold">
+                                <option value="lte" selected>&le; Menor</option>
+                                <option value="gte">&ge; Mayor</option>
+                            </select>
+                            <input type="text" inputmode="decimal" id="modal_target_price" name="target_price" 
+                                   placeholder="Ej: 80,00" 
+                                   class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium">
+                        </div>
                     </div>
 
                     <div>

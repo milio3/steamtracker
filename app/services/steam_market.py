@@ -132,6 +132,7 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
     canonical_hash_name = initial_hash_name
     item_title = initial_hash_name
 
+    # Detectar si initial_hash_name ya es un nombre canónico completo (ej: contiene desgaste o caracteres estándar)
     is_direct_canonical_url = "(" in initial_hash_name and ")" in initial_hash_name
     direct_fetch_url = url_or_name if url_or_name.startswith("http") else f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(initial_hash_name)}"
 
@@ -142,21 +143,23 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
             if res_page.status_code == 200:
                 soup = BeautifulSoup(res_page.text, "html.parser")
                 
-                # Si la URL original no traía un nombre canónico completo, extraerlo del HTML
-                if not is_direct_canonical_url:
-                    extracted_name = None
-                    for h2 in soup.find_all("h2"):
-                        txt = h2.text.strip()
-                        if txt and not any(k in txt for k in ["Median Sale Prices", "Place an order", "Steam", "Valve", "Legal"]):
-                            extracted_name = txt
-                            break
+                # Extraer título localizado para visualización
+                extracted_name = None
+                for h2 in soup.find_all("h2"):
+                    txt = h2.text.strip()
+                    if txt and not any(k in txt for k in ["Median Sale Prices", "Place an order", "Steam", "Valve", "Legal"]):
+                        extracted_name = txt
+                        break
 
-                    if not extracted_name:
-                        name_elem = soup.find("span", id="largeiteminfo_item_name") or soup.find("h1", id="largeiteminfo_item_name")
-                        if name_elem:
-                            extracted_name = name_elem.text.strip()
+                if not extracted_name:
+                    name_elem = soup.find("span", id="largeiteminfo_item_name") or soup.find("h1", id="largeiteminfo_item_name")
+                    if name_elem:
+                        extracted_name = name_elem.text.strip()
 
-                    if extracted_name:
+                if extracted_name:
+                    item_title = extracted_name
+                    # Si no venía con URL canónica, usamos extracted_name
+                    if not is_direct_canonical_url and not initial_hash_name:
                         canonical_hash_name = extracted_name
 
                 # Corregir caracter StatTrak
@@ -171,8 +174,6 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
 
                 if filters.get("wear") and f"({filters['wear']})" not in canonical_hash_name:
                     canonical_hash_name = f"{canonical_hash_name} ({filters['wear']})"
-
-                item_title = canonical_hash_name
 
                 # Extraer imagen del objeto
                 img_tag = soup.find("img", class_="market_listing_item_img") or soup.find("div", id="image")
@@ -211,7 +212,7 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                     "error": "El objeto no existe en Steam Community Market (HTTP 404)."
                 }
 
-            # 2. Consultar el precio en priceoverview API
+            # 2. Consultar el precio en priceoverview API usando el nombre en inglés original (canonical_hash_name)
             if lowest_price is None:
                 api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={urllib.parse.quote(canonical_hash_name)}"
                 try:
@@ -251,7 +252,30 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                     except Exception as hist_err:
                         logger.debug(f"Error consultando itemordershistogram: {hist_err}")
 
-            # 4. Consulta de respaldo mediante render API
+            # 4. Consulta de respaldo mediante search/render API de Steam Market
+            if lowest_price is None:
+                search_url = f"https://steamcommunity.com/market/search/render/?query={urllib.parse.quote(canonical_hash_name)}&start=0&count=5&search_descriptions=0&sort_column=default&sort_dir=desc&appid={appid}&norender=1"
+                try:
+                    res_search = client.get(search_url)
+                    if res_search.status_code == 200:
+                        search_data = res_search.json()
+                        if search_data.get("success") and search_data.get("results"):
+                            for r_item in search_data["results"]:
+                                if r_item.get("hash_name") == canonical_hash_name or r_item.get("name") == canonical_hash_name:
+                                    if r_item.get("sell_price"):
+                                        lowest_price = round(float(r_item["sell_price"]) / 100.0, 2)
+                                    elif r_item.get("sale_price_text"):
+                                        val = clean_and_parse_price(r_item["sale_price_text"])
+                                        if val is not None:
+                                            lowest_price = val
+                                    if not item_icon_url and r_item.get("asset_description", {}).get("icon_url"):
+                                        icon_hash = r_item["asset_description"]["icon_url"]
+                                        item_icon_url = f"https://community.cloudflare.steamstatic.com/economy/image/{icon_hash}"
+                                    break
+                except Exception as search_err:
+                    logger.debug(f"Error consultando search/render API: {search_err}")
+
+            # 5. Consulta de respaldo mediante render API de listado
             if lowest_price is None:
                 render_url = f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(canonical_hash_name)}/render/?query=&start=0&count=5&country=ES&language=spanish&currency={currency_code}"
                 try:

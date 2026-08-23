@@ -14,7 +14,8 @@
     <!-- Caja de Precio Más Bajo Actual en Steam con Indicador Visual Objetivo y Botón de Comprobación -->
     {% set cur_lowest = (latest_execution.result.data.lowest_price or latest_execution.result.data.price) if (latest_execution and latest_execution.result and latest_execution.result.data) else None %}
     {% set target_p = script.config.target_price if script.config else None %}
-    {% set is_good_price = (cur_lowest is not none and target_p is not none and (cur_lowest|float <= target_p|float)) %}
+    {% set cond = (script.config.target_price_condition if script.config and script.config.target_price_condition else 'lte') %}
+    {% set is_good_price = (cur_lowest is not none and target_p is not none and ((cond == 'gte' and cur_lowest|float >= target_p|float) or (cond != 'gte' and cur_lowest|float <= target_p|float))) %}
     
     <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm">
         <div class="flex items-center space-x-4">
@@ -35,7 +36,7 @@
                     <span class="text-xs text-slate-400">Precio más bajo actual:</span>
                     {% if cur_lowest is not none %}
                         <div class="flex items-center space-x-2">
-                            <!-- Indicador de Punto Azul Celeste (<= Objetivo) o Anaranjado (> Objetivo) -->
+                            <!-- Indicador de Punto Azul Celeste (cumple objetivo) o Anaranjado (no cumple) -->
                             <span class="w-2.5 h-2.5 rounded-full {% if is_good_price %}bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]{% else %}bg-amber-400{% endif %}"></span>
                             <span class="text-lg font-black {% if is_good_price %}text-sky-400{% else %}text-amber-400{% endif %}"
                                   data-price-val="{{ cur_lowest }}" 
@@ -95,7 +96,7 @@
                         <span class="text-slate-400">Precio Objetivo</span>
                         <span class="text-slate-200 font-semibold">
                             {% if script.config and script.config.target_price is not none %}
-                                &le; <span data-price-val="{{ script.config.target_price }}" data-price-curr="{{ script.config.currency or 'EUR' }}">{{ "%.2f"|format(script.config.target_price|float)|replace('.', ',') }} {{ script.config.currency or 'EUR' }}</span>
+                                {{ '&ge;' if cond == 'gte' else '&le;' }} <span data-price-val="{{ script.config.target_price }}" data-price-curr="{{ script.config.currency or 'EUR' }}">{{ "%.2f"|format(script.config.target_price|float)|replace('.', ',') }} {{ script.config.currency or 'EUR' }}</span>
                             {% else %}
                                 Sin alerta
                             {% endif %}

@@ -169,6 +169,7 @@ class ScriptService:
         enriched_config["item_icon_url"] = verification.get("item_icon_url")
         enriched_config["steam_url"] = verification.get("market_url", steam_url)
         enriched_config["currency"] = currency
+        enriched_config["target_price_condition"] = script_in.config.get("target_price_condition", "lte")
 
         name = script_in.name.strip()
         if not name or name.lower() in ["nuevo objeto", "steam item", ""]:
@@ -215,6 +216,7 @@ class ScriptService:
                 update_data["config"]["game_name"] = verification.get("game_name", "Steam Game")
                 update_data["config"]["item_icon_url"] = verification.get("item_icon_url")
                 update_data["config"]["steam_url"] = verification.get("market_url", steam_url)
+                update_data["config"]["target_price_condition"] = update_data["config"].get("target_price_condition", "lte")
 
         if "category" in update_data:
             cat_val = (update_data["category"] or "").strip()

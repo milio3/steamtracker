@@ -64,12 +64,20 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label for="target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1 whitespace-nowrap">
-                        Precio Objetivo (&le;)
+                        Precio Objetivo
                     </label>
-                    <input type="text" inputmode="decimal" id="target_price" name="target_price" 
-                           value="{{ '%.2f'|format(script.config.target_price|float)|replace('.', ',') if script and script.config and script.config.target_price is not none else ((form_data.target_price if form_data and form_data.target_price else '')) }}" 
-                           placeholder="Ej: 80,00" 
-                           class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                    <div class="flex items-center space-x-1.5">
+                        <select id="target_price_condition" name="target_price_condition"
+                                class="h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-2 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-semibold">
+                            {% set cur_cond = (script.config.target_price_condition if script and script.config and script.config.target_price_condition else (form_data.target_price_condition if form_data and form_data.target_price_condition else 'lte')) %}
+                            <option value="lte" {% if cur_cond == 'lte' %}selected{% endif %}>&le; Menor o igual</option>
+                            <option value="gte" {% if cur_cond == 'gte' %}selected{% endif %}>&ge; Mayor o igual</option>
+                        </select>
+                        <input type="text" inputmode="decimal" id="target_price" name="target_price" 
+                               value="{{ '%.2f'|format(script.config.target_price|float)|replace('.', ',') if script and script.config and script.config.target_price is not none else ((form_data.target_price if form_data and form_data.target_price else '')) }}" 
+                               placeholder="Ej: 80,00" 
+                               class="block w-full h-11 rounded-lg bg-slate-950 border border-slate-800 text-white px-3.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                    </div>
                 </div>
 
                 <div>

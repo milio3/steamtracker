@@ -68,15 +68,22 @@ class SteamMarketTrackerPlugin(BasePlugin):
         lowest_price = info.get("lowest_price")
         market_hash_name = info.get("market_hash_name")
         market_url = info.get("market_url")
-        item_icon_url = info.get("item_icon_url") or validated_cfg.get("item_icon_url")
-        game_name = info.get("game_name") or validated_cfg.get("game_name", "Steam")
+        target_price_condition = validated_cfg.get("target_price_condition", "lte")
 
         alert_triggered = False
-        if target_price is not None and lowest_price is not None and lowest_price <= float(target_price):
-            alert_triggered = True
-            logger.warning(
-                f"¡ALERTA DE PRECIO! El precio más bajo ({lowest_price:.2f} {currency}) es menor o igual al objetivo ({target_price:.2f} {currency})"
-            )
+        if target_price is not None and lowest_price is not None:
+            if target_price_condition == "gte":
+                if lowest_price >= float(target_price):
+                    alert_triggered = True
+                    logger.warning(
+                        f"¡ALERTA DE PRECIO! El precio más bajo ({lowest_price:.2f} {currency}) es mayor o igual al objetivo ({target_price:.2f} {currency})"
+                    )
+            else:
+                if lowest_price <= float(target_price):
+                    alert_triggered = True
+                    logger.warning(
+                        f"¡ALERTA DE PRECIO! El precio más bajo ({lowest_price:.2f} {currency}) es menor o igual al objetivo ({target_price:.2f} {currency})"
+                    )
 
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 

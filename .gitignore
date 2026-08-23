@@ -67,6 +67,8 @@ migrate_*.py
 quick_*.py
 !tests/
 !tests/**
+tests/**/__pycache__/
+tests/**/.pytest_cache/
 
 # OS
 .DS_Store

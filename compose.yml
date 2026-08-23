@@ -8,6 +8,7 @@ services:
     ports:
       - "${PORT:-8000}:8000"
     environment:
+      - TZ=Europe/Madrid
       - ENV=production
       - DATABASE_URL=sqlite:////app/data/steamtracker.db
       - AUTH_ENABLED=${AUTH_ENABLED:-false}
@@ -24,6 +25,7 @@ services:
     container_name: steamtracker_worker
     restart: unless-stopped
     environment:
+      - TZ=Europe/Madrid
       - ENV=production
       - DATABASE_URL=sqlite:////app/data/steamtracker.db
       - LOG_LEVEL=${LOG_LEVEL:-INFO}

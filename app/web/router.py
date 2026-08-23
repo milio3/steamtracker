@@ -90,12 +90,14 @@ def create_script_from_form(
     category: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
     target_price: Optional[float] = Form(None),
+    target_price_condition: str = Form("lte"),
     currency: str = Form("EUR"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
         "steam_url": steam_url.strip(),
         "target_price": target_price,
+        "target_price_condition": target_price_condition,
         "currency": currency
     }
 
@@ -123,6 +125,7 @@ def create_script_from_form(
                     "category": category,
                     "cron_expression": cron_expression,
                     "target_price": target_price,
+                    "target_price_condition": target_price_condition,
                     "currency": currency
                 }
             },
@@ -214,12 +217,14 @@ def update_script_from_form(
     category: Optional[str] = Form(None),
     cron_expression: str = Form("*/30 * * * *"),
     target_price: Optional[float] = Form(None),
+    target_price_condition: str = Form("lte"),
     currency: str = Form("EUR"),
     db: Session = Depends(get_db)
 ):
     plugin_config = {
         "steam_url": steam_url.strip(),
         "target_price": target_price,
+        "target_price_condition": target_price_condition,
         "currency": currency
     }
 
