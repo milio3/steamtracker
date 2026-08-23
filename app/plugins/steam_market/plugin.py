@@ -68,6 +68,8 @@ class SteamMarketTrackerPlugin(BasePlugin):
         lowest_price = info.get("lowest_price")
         market_hash_name = info.get("market_hash_name")
         market_url = info.get("market_url")
+        item_icon_url = info.get("item_icon_url") or validated_cfg.get("item_icon_url")
+        game_name = info.get("game_name") or validated_cfg.get("game_name", "Steam")
         target_price_condition = validated_cfg.get("target_price_condition", "lte")
 
         alert_triggered = False
