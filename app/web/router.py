@@ -19,6 +19,7 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 @router.get("/", response_class=HTMLResponse)
+@router.head("/", response_class=HTMLResponse)
 def index_view(request: Request, db: Session = Depends(get_db)):
     items = ItemService.get_all_items(db)
     metrics = ItemService.get_dashboard_metrics(db)
