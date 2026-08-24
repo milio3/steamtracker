@@ -90,7 +90,8 @@ async def stream_check_all_items():
         await asyncio.sleep(0.2)
 
         for idx, it in enumerate(items, 1):
-            yield f"data: {json.dumps({'type': 'step_start', 'current': idx, 'total': total, 'item_id': it.item_id, 'name': it.market_hash_name, 'message': f'Consultando Steam Market para \"{it.market_hash_name}\"...'})}\n\n"
+            start_msg = f'Consultando Steam Market para "{it.market_hash_name}"...'
+            yield f"data: {json.dumps({'type': 'step_start', 'current': idx, 'total': total, 'item_id': it.item_id, 'name': it.market_hash_name, 'message': start_msg})}\n\n"
             await asyncio.sleep(0.3)
 
             # Ejecutar en hilo de fondo sincrónico
