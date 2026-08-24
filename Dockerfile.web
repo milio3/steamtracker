@@ -3,6 +3,7 @@ FROM python:3.11-slim
 # Evitar escritura de bytecode y habilitar stdout sin buffer para logs en tiempo real
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV ALEMBIC_CONFIG=/app/alembic.ini
 
 WORKDIR /app
 

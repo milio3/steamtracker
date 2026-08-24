@@ -222,6 +222,9 @@ def auto_migrate_db():
                 conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_item_alerts_status ON item_alerts(status)")
                 conn.commit()
 
+    except Exception as exc:
+        print(f"Error en auto_migrate_db: {exc}")
+
 def get_db():
     """Generador de sesión SQLAlchemy para FastAPI y Workers"""
     db = SessionLocal()
