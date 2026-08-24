@@ -48,7 +48,7 @@
                     {% for item_row in metrics.recent_checks or metrics.recent_executions %}
                     {% set exec = item_row.check %}
                     {% set trend = item_row.trend %}
-                    {% set cur_price = exec.result.data.price if exec.result and exec.result.data and exec.result.data.price else None %}
+                    {% set cur_price = exec.result.data.lowest_price if (exec.result and exec.result.data and exec.result.data.lowest_price is not none) else (exec.result.data.price if (exec.result and exec.result.data and exec.result.data.price is not none) else None) %}
                     {% set cur_item = exec.item %}
                     {% set target_p = (cur_item.target_price if (cur_item and cur_item.target_price is not none) else (cur_item.config.target_price if (cur_item and cur_item.config) else None)) %}
                     {% set cond = (cur_item.target_price_condition if (cur_item and cur_item.target_price_condition) else (cur_item.config.target_price_condition if (cur_item and cur_item.config) else 'lte')) %}

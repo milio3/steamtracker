@@ -380,7 +380,9 @@ class ItemService:
         recent_checks = []
         for chk in recent_checks_raw:
             trend = "equal"
-            cur_p = chk.result.get("data", {}).get("price") if (chk.result and isinstance(chk.result, dict) and "data" in chk.result) else None
+            cur_p = None
+            if chk.result and isinstance(chk.result, dict) and "data" in chk.result:
+                cur_p = chk.result["data"].get("lowest_price") or chk.result["data"].get("price")
             
             if cur_p is not None and chk.item_id:
                 prev_chk = db.query(PriceCheck).filter(
@@ -389,7 +391,7 @@ class ItemService:
                 ).order_by(PriceCheck.check_id.desc()).first()
 
                 if prev_chk and prev_chk.result and isinstance(prev_chk.result, dict) and "data" in prev_chk.result:
-                    prev_p = prev_chk.result["data"].get("price")
+                    prev_p = prev_chk.result["data"].get("lowest_price") or prev_chk.result["data"].get("price")
                     if prev_p is not None:
                         try:
                             if float(cur_p) > float(prev_p):
@@ -400,6 +402,11 @@ class ItemService:
                                 trend = "equal"
                         except (ValueError, TypeError):
                             trend = "equal"
+            
+            recent_checks.append({
+                "check": chk,
+                "trend": trend
+            })
 
         total_checks_count = db.query(PriceCheck).count()
         success_checks_count = db.query(PriceCheck).filter(PriceCheck.status == CheckStatus.SUCCESS).count()
