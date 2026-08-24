@@ -26,6 +26,7 @@ from app.database.session import Base
 import app.models.item
 import app.models.check
 import app.models.category
+import app.models.alert
 
 target_metadata = Base.metadata
 
