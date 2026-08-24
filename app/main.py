@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="SteamTracker API",
     description="Plataforma de seguimiento y monitorización de precios en Steam Community Market",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan
 )
 
