@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     
     # Servicio de Notificaciones (m3NotifyBot)
     NOTIFY_SERVICE_URL: str = "http://127.0.0.1:8500"
-    NOTIFY_API_KEY: str = "tu_api_key_aqui"
+    NOTIFY_API_KEY: str = ""
     NOTIFY_TIMEOUT: float = 10.0
     
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")

@@ -62,7 +62,7 @@ El proyecto está preparado para su despliegue en DietPi / Debian ARM64 con alma
 
 ### 1. Conexión SSH al servidor:
 ```bash
-ssh dev@127.0.0.1
+ssh dev@<IP_DEL_SERVIDOR>
 ```
 
 ### 2. Clonar el repositorio y preparar directorios:
