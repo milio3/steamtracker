@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, Float, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Float, Text, ForeignKey, Boolean
 from sqlalchemy.orm import relationship, foreign
 from app.database.session import Base
 from app.models.category import Category
@@ -26,11 +26,17 @@ class TrackedItem(Base):
     
     cron_expression = Column(String(100), nullable=False, default="*/30 * * * *")
     
+    # Configuración de Alertas y Notificaciones Telegram
+    telegram_notifications_enabled = Column(Boolean, default=False, nullable=False)
+    alert_cooldown = Column(String(50), default="1d", nullable=False)
+    last_alert_sent_at = Column(DateTime, nullable=True)
+    
     created_at = Column(DateTime, default=datetime.now, nullable=False)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
     next_run_at = Column(DateTime, nullable=True)
 
     checks = relationship("PriceCheck", back_populates="item", cascade="all, delete-orphan", order_by="desc(PriceCheck.started_at)")
+    alerts = relationship("ItemAlert", back_populates="item", cascade="all, delete-orphan", order_by="desc(ItemAlert.created_at)")
     category_rel = relationship("Category", foreign_keys=[steam_app_id], primaryjoin="TrackedItem.steam_app_id == foreign(Category.steam_app_id)", uselist=False)
 
     @property
@@ -60,5 +66,8 @@ class TrackedItem(Base):
             "currency": self.currency,
             "item_icon_url": self.item_icon_url,
             "market_hash_name": self.market_hash_name,
-            "appid": self.steam_app_id
+            "appid": self.steam_app_id,
+            "telegram_notifications_enabled": self.telegram_notifications_enabled,
+            "alert_cooldown": self.alert_cooldown,
+            "last_alert_sent_at": self.last_alert_sent_at.isoformat() if self.last_alert_sent_at else None
         }

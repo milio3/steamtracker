@@ -182,8 +182,42 @@ def auto_migrate_db():
                     conn.exec_driver_sql("ALTER TABLE price_checks_new RENAME TO price_checks")
                     conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_price_checks_check_id ON price_checks(check_id)")
                     conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_price_checks_item_id ON price_checks(item_id)")
-                    conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_price_checks_status ON price_checks(status)")
                     conn.commit()
+
+            # 4. Asegurar columnas de alertas y notificaciones en tracked_items
+            if "tracked_items" in tables:
+                cols_ti = [r[1] for r in conn.exec_driver_sql("PRAGMA table_info(tracked_items)").fetchall()]
+                if "telegram_notifications_enabled" not in cols_ti:
+                    conn.exec_driver_sql("ALTER TABLE tracked_items ADD COLUMN telegram_notifications_enabled BOOLEAN NOT NULL DEFAULT 0")
+                if "alert_cooldown" not in cols_ti:
+                    conn.exec_driver_sql("ALTER TABLE tracked_items ADD COLUMN alert_cooldown VARCHAR(50) NOT NULL DEFAULT '1d'")
+                if "last_alert_sent_at" not in cols_ti:
+                    conn.exec_driver_sql("ALTER TABLE tracked_items ADD COLUMN last_alert_sent_at DATETIME")
+                conn.commit()
+
+            # 5. Crear tabla item_alerts si no existe
+            if "item_alerts" not in tables:
+                conn.exec_driver_sql("""
+                    CREATE TABLE IF NOT EXISTS item_alerts (
+                        alert_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        item_id INTEGER NOT NULL,
+                        check_id INTEGER,
+                        trigger_price REAL NOT NULL,
+                        target_price REAL,
+                        condition VARCHAR(10) NOT NULL DEFAULT 'lte',
+                        status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                        response_id INTEGER,
+                        error_message TEXT,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        sent_at DATETIME,
+                        FOREIGN KEY(item_id) REFERENCES tracked_items(item_id) ON DELETE CASCADE,
+                        FOREIGN KEY(check_id) REFERENCES price_checks(check_id) ON DELETE SET NULL
+                    )
+                """)
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_item_alerts_alert_id ON item_alerts(alert_id)")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_item_alerts_item_id ON item_alerts(item_id)")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_item_alerts_status ON item_alerts(status)")
+                conn.commit()
 
     except Exception as exc:
         print(f"Error en auto_migrate_db: {exc}")

@@ -12,6 +12,8 @@ class TrackedItemBase(BaseModel):
     currency: str = Field("EUR", description="Moneda: EUR o USD")
     description: Optional[str] = Field(None, max_length=255)
     cron_expression: str = Field("*/30 * * * *", description="Frecuencia cron de comprobación")
+    telegram_notifications_enabled: bool = Field(False, description="Activar notificaciones de Telegram")
+    alert_cooldown: str = Field("1d", description="Frecuencia / cooldown de repetición de alertas")
 
 class TrackedItemCreate(TrackedItemBase):
     name: Optional[str] = None
@@ -29,12 +31,15 @@ class TrackedItemUpdate(BaseModel):
     cron_expression: Optional[str] = None
     state: Optional[str] = None
     category: Optional[str] = None
+    telegram_notifications_enabled: Optional[bool] = None
+    alert_cooldown: Optional[str] = None
 
 class TrackedItemResponse(TrackedItemBase):
     model_config = ConfigDict(from_attributes=True)
 
     item_id: int
     state: str
+    last_alert_sent_at: Optional[datetime.datetime] = None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     next_run_at: Optional[datetime.datetime] = None

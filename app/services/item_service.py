@@ -114,14 +114,24 @@ class ItemService:
 
         cron_expr = item_in.cron_expression or "*/30 * * * *"
 
+        telegram_enabled = getattr(item_in, 'telegram_notifications_enabled', False) or False
+        alert_cd = getattr(item_in, 'alert_cooldown', "1d") or "1d"
+
         if existing_item:
             existing_item.steam_url = steam_url
             existing_item.steam_app_id = final_app_id
             existing_item.item_icon_url = item_icon_url or existing_item.item_icon_url
+            
+            # Si cambia el target price, resetear last_alert_sent_at
+            if existing_item.target_price != target_p:
+                existing_item.last_alert_sent_at = None
+
             existing_item.target_price = target_p
             existing_item.target_price_condition = target_cond
             existing_item.currency = currency
             existing_item.cron_expression = cron_expr
+            existing_item.telegram_notifications_enabled = telegram_enabled
+            existing_item.alert_cooldown = alert_cd
             existing_item.state = ItemState.ACTIVE
             existing_item.next_run_at = compute_next_run(existing_item.cron_expression)
             existing_item.updated_at = datetime.datetime.now()
@@ -142,6 +152,9 @@ class ItemService:
             description=item_in.description if hasattr(item_in, 'description') else None,
             state=ItemState.ACTIVE,
             cron_expression=cron_expr,
+            telegram_notifications_enabled=telegram_enabled,
+            alert_cooldown=alert_cd,
+            last_alert_sent_at=None,
             created_at=datetime.datetime.now(),
             updated_at=datetime.datetime.now(),
             next_run_at=next_run
@@ -167,6 +180,8 @@ class ItemService:
         if hasattr(item_in, 'item_icon_url') and item_in.item_icon_url:
             item.item_icon_url = item_in.item_icon_url.strip()
         if hasattr(item_in, 'target_price') and item_in.target_price is not None:
+            if item.target_price != item_in.target_price:
+                item.last_alert_sent_at = None
             item.target_price = item_in.target_price
         if hasattr(item_in, 'target_price_condition') and item_in.target_price_condition:
             item.target_price_condition = item_in.target_price_condition
@@ -174,6 +189,10 @@ class ItemService:
             item.currency = item_in.currency.strip().upper()
         if hasattr(item_in, 'description') and item_in.description is not None:
             item.description = item_in.description
+        if hasattr(item_in, 'telegram_notifications_enabled') and item_in.telegram_notifications_enabled is not None:
+            item.telegram_notifications_enabled = item_in.telegram_notifications_enabled
+        if hasattr(item_in, 'alert_cooldown') and item_in.alert_cooldown:
+            item.alert_cooldown = item_in.alert_cooldown.strip()
         if hasattr(item_in, 'state') and item_in.state:
             item.state = item_in.state
             if item.state == ItemState.ACTIVE and not item.next_run_at:

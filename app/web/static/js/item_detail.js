@@ -55,7 +55,9 @@ function captureModalInitialValues() {
         category: (form.querySelector('[name="category"]')?.value || '').trim(),
         cron_expression: (form.querySelector('[name="cron_expression"]')?.value || '').trim(),
         target_price: (form.querySelector('[name="target_price"]')?.value || '').trim().replace(',', '.'),
-        target_price_condition: (form.querySelector('[name="target_price_condition"]')?.value || 'lte').trim()
+        target_price_condition: (form.querySelector('[name="target_price_condition"]')?.value || 'lte').trim(),
+        telegram_notifications_enabled: form.querySelector('[name="telegram_notifications_enabled"]')?.checked || false,
+        alert_cooldown: (form.querySelector('[name="alert_cooldown"]')?.value || '1d').trim()
     };
 }
 
@@ -68,7 +70,9 @@ function hasModalPendingChanges() {
         category: (form.querySelector('[name="category"]')?.value || '').trim(),
         cron_expression: (form.querySelector('[name="cron_expression"]')?.value || '').trim(),
         target_price: (form.querySelector('[name="target_price"]')?.value || '').trim().replace(',', '.'),
-        target_price_condition: (form.querySelector('[name="target_price_condition"]')?.value || 'lte').trim()
+        target_price_condition: (form.querySelector('[name="target_price_condition"]')?.value || 'lte').trim(),
+        telegram_notifications_enabled: form.querySelector('[name="telegram_notifications_enabled"]')?.checked || false,
+        alert_cooldown: (form.querySelector('[name="alert_cooldown"]')?.value || '1d').trim()
     };
 
     return (
@@ -76,7 +80,9 @@ function hasModalPendingChanges() {
         currentValues.category !== initialModalFormValues.category ||
         currentValues.cron_expression !== initialModalFormValues.cron_expression ||
         currentValues.target_price !== initialModalFormValues.target_price ||
-        currentValues.target_price_condition !== initialModalFormValues.target_price_condition
+        currentValues.target_price_condition !== initialModalFormValues.target_price_condition ||
+        currentValues.telegram_notifications_enabled !== initialModalFormValues.telegram_notifications_enabled ||
+        currentValues.alert_cooldown !== initialModalFormValues.alert_cooldown
     );
 }
 

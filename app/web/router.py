@@ -210,12 +210,15 @@ def partial_item_modal_view(request: Request, item_id: int, db: Session = Depend
                 except (ValueError, TypeError):
                     pass
 
+    latest_alert = item.alerts[0] if item.alerts else None
+
     return templates.TemplateResponse(
         request=request,
         name="components/item_detail_modal.html",
         context={
             "item": item,
             "latest_check": latest_check,
+            "latest_alert": latest_alert,
             "checks_list": checks_with_relative_num,
             "total_checks": total_checks,
             "success_checks": success_checks,
@@ -240,6 +243,8 @@ def update_item_from_form(
     target_price: Optional[str] = Form(None),
     target_price_condition: Optional[str] = Form("lte"),
     currency: Optional[str] = Form(None),
+    telegram_notifications_enabled: Optional[str] = Form(None),
+    alert_cooldown: Optional[str] = Form("1d"),
     db: Session = Depends(get_db)
 ):
     current_item = ItemService.get_item_by_id(db, item_id)
@@ -251,6 +256,8 @@ def update_item_from_form(
     final_category = category.strip() if category and category.strip() else (current_item.category_rel.cat_name if current_item.category_rel else None)
     final_cron = cron_expression.strip() if cron_expression and cron_expression.strip() else current_item.cron_expression
     final_cond = target_price_condition if target_price_condition in ["lte", "gte"] else current_item.target_price_condition
+    final_telegram_enabled = True if telegram_notifications_enabled in ["true", "on", "1", "True", True] else False
+    final_cooldown = alert_cooldown.strip() if alert_cooldown and alert_cooldown.strip() else "1d"
 
     parsed_target_price = None
     if target_price:
@@ -271,7 +278,9 @@ def update_item_from_form(
             cron_expression=final_cron,
             target_price=parsed_target_price,
             target_price_condition=final_cond,
-            currency=final_currency
+            currency=final_currency,
+            telegram_notifications_enabled=final_telegram_enabled,
+            alert_cooldown=final_cooldown
         )
         ItemService.update_item(db, item_id, item_update)
         

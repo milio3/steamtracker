@@ -143,6 +143,46 @@
                         </div>
                     </div>
 
+                    <!-- Sección Notificaciones de Telegram -->
+                    <div class="pt-2.5 pb-1 border-t border-slate-800/80 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <svg class="w-4 h-4 text-sky-400 fill-current flex-shrink-0" viewBox="0 0 24 24">
+                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+                                </svg>
+                                <div>
+                                    <span class="block text-xs font-bold text-slate-200">Alertas Telegram</span>
+                                    <span class="block text-[10px] text-slate-400">Notificar al cumplir precio objetivo</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Toggle Pastilla On/Off -->
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" name="telegram_notifications_enabled" value="true" class="sr-only peer" {% if item.telegram_notifications_enabled %}checked{% endif %} onchange="var el = document.getElementById('cooldown-container-{{ item.item_id }}'); if (el) { el.classList.toggle('opacity-50', !this.checked); el.classList.toggle('pointer-events-none', !this.checked); }">
+                                <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500"></div>
+                            </label>
+                        </div>
+
+                        <!-- Selector de Temporalidad de Alerta -->
+                        <div id="cooldown-container-{{ item.item_id }}" class="space-y-1 {% if not item.telegram_notifications_enabled %}opacity-50 pointer-events-none{% endif %} transition-opacity">
+                            <label class="block text-[11px] font-semibold text-slate-400">Frecuencia de Alerta (Cooldown)</label>
+                            <select name="alert_cooldown" class="w-full h-9 rounded-lg bg-slate-900 border border-slate-800 text-white px-2.5 text-xs focus:border-sky-500 focus:outline-none font-normal">
+                                <option value="1d" {% if item.alert_cooldown == '1d' or not item.alert_cooldown %}selected{% endif %}>Una vez al día (cada 24h)</option>
+                                <option value="1h" {% if item.alert_cooldown == '1h' %}selected{% endif %}>Máximo 1 cada 1 hora</option>
+                                <option value="6h" {% if item.alert_cooldown == '6h' %}selected{% endif %}>Máximo 1 cada 6 horas</option>
+                                <option value="12h" {% if item.alert_cooldown == '12h' %}selected{% endif %}>Máximo 1 cada 12 horas</option>
+                                <option value="always" {% if item.alert_cooldown == 'always' %}selected{% endif %}>Siempre (en cada comprobación)</option>
+                                <option value="once" {% if item.alert_cooldown == 'once' %}selected{% endif %}>Una sola vez (hasta reactivar)</option>
+                            </select>
+                            {% if item.last_alert_sent_at %}
+                            <div class="flex items-center space-x-1.5 pt-0.5 text-[10px] text-slate-400">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                <span>Última alerta enviada: {{ item.last_alert_sent_at.strftime('%d/%m/%Y %H:%M') }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
                     <div class="pt-2">
                         <button type="button" 
                                 onclick="submitModalItemEdit(event, {{ item.item_id }})" 

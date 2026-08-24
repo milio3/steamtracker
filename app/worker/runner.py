@@ -170,4 +170,12 @@ def execute_check(db: Session, item_id: int, trigger_type: str = "MANUAL") -> Pr
     db.refresh(check)
     db.refresh(item)
 
+    # Despachar alerta de notificación si se cumplió el precio objetivo
+    if status == CheckStatus.SUCCESS and alert_triggered:
+        try:
+            from app.services.notification_service import NotificationService
+            NotificationService.process_item_alert(db, item, check, lowest_price)
+        except Exception as alert_err:
+            logger.error(f"Error procesando alerta de notificación para {item.market_hash_name}: {alert_err}")
+
     return check
