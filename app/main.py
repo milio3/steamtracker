@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.api.router import router as api_router
 from app.web.router import router as web_router
+from app.database.session import auto_migrate_db
 
 # Configuración del Logging
 logging.basicConfig(
@@ -18,6 +19,11 @@ logger = logging.getLogger("steamtracker.api")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Iniciando SteamTracker API & Web...")
+    try:
+        auto_migrate_db()
+        logger.info("Base de datos y migraciones inicializadas correctamente.")
+    except Exception as e:
+        logger.error(f"Error inicializando base de datos en arranque: {e}", exc_info=True)
     yield
     logger.info("Apagando SteamTracker...")
 

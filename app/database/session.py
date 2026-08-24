@@ -34,6 +34,9 @@ Base = declarative_base()
 def auto_migrate_db():
     """Migra de forma transparente y segura el esquema de SQLite al nuevo modelo normalizado."""
     try:
+        # Importar modelos para asegurar que Base.metadata conozca todas las tablas
+        import app.models  # noqa: F401
+        
         with engine.connect() as conn:
             tables = [r[0] for r in conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
 

@@ -5,7 +5,7 @@ import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy.orm import Session
 
-from app.database.session import SessionLocal
+from app.database.session import SessionLocal, auto_migrate_db
 from app.models.item import TrackedItem as Item, ItemState
 from app.worker.runner import execute_check, compute_next_run
 
@@ -59,6 +59,11 @@ def check_and_run_scheduled_items():
 def start_worker():
     """Punto de entrada del proceso Worker"""
     logger.info("Iniciando SteamTracker Worker...")
+    try:
+        auto_migrate_db()
+        logger.info("Base de datos verificada en Worker.")
+    except Exception as e:
+        logger.error(f"Error inicializando base de datos en worker: {e}", exc_info=True)
     
     scheduler = BackgroundScheduler()
     # Comprobar cada 10 segundos items pendientes
