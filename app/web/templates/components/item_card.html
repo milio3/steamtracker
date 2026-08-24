@@ -1,0 +1,167 @@
+{% from "components/icons.html" import steam_icon %}
+{% set item = item_data.item %}
+{% set cur_price = item_data.current_price %}
+{% set listings_cnt = item_data.listings_count %}
+{% set target_p = item.target_price %}
+{% set cond = item.target_price_condition or 'lte' %}
+{% set is_active = (item.state == 'ACTIVE') %}
+{% set is_good_price = (cur_price is not none and target_p is not none and ((cond == 'gte' and cur_price|float >= target_p|float) or (cond != 'gte' and cur_price|float <= target_p|float))) %}
+{% set cat_name = item.category or 'Sin categorizar' %}
+{% set cat_color = categories_colors.get(cat_name, 'slate') if categories_colors else 'slate' %}
+{% set last_check = item_data.latest_check %}
+
+<div class="rounded-2xl p-4 flex flex-col justify-between transition-all duration-300 relative group overflow-hidden
+            {% if is_good_price %}
+                bg-slate-900/95 border border-emerald-500/50 shadow-[0_4px_20px_rgba(16,185,129,0.12)]
+            {% else %}
+                bg-slate-900/90 border border-slate-800 hover:border-slate-700/80 shadow-md hover:shadow-xl
+            {% endif %}"
+     data-item-card="true"
+     data-item-id="{{ item.item_id }}"
+     data-name="{{ item.market_hash_name }}"
+     data-category="{{ cat_name }}"
+     data-on-target="{{ 1 if is_good_price else 0 }}">
+
+    <!-- Contenedor Superior Simétrico -->
+    <div class="w-full">
+        <!-- Cabecera de la Tarjeta: Miniatura, Nombre, Categoría y Botón ON/OFF a la Derecha -->
+        <div class="flex items-start justify-between gap-2.5 mb-3">
+            <div class="flex items-start space-x-3 truncate flex-1 min-w-0">
+                <!-- Miniatura destacada (Clic abre ficha) -->
+                <div class="w-12 h-12 rounded-xl bg-slate-950 border border-slate-800 p-1 flex-shrink-0 flex items-center justify-center shadow-inner cursor-pointer hover:border-sky-500/50 transition"
+                     onclick="openItemDetailModal({{ item.item_id }})" title="Ver ficha y configurar">
+                    {% if item.item_icon_url %}
+                        <img src="{{ item.item_icon_url }}" class="w-10 h-10 object-contain" alt="">
+                    {% else %}
+                        <span class="text-xl">🏷️</span>
+                    {% endif %}
+                </div>
+                
+                <!-- Nombre (Clic abre ficha) y Badge de Categoría -->
+                <div class="truncate flex-1 min-w-0">
+                    <button type="button" onclick="openItemDetailModal({{ item.item_id }})" 
+                            class="text-left font-bold text-white hover:text-sky-400 text-xs transition block truncate w-full" 
+                            title="{{ item.market_hash_name }}">
+                        {{ item.market_hash_name }}
+                    </button>
+                    <div class="mt-1">
+                        <span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] font-semibold text-slate-300 shadow-sm">
+                            <span class="w-1.5 h-1.5 rounded-full {% if cat_color == 'emerald' %}bg-emerald-400{% elif cat_color == 'indigo' %}bg-indigo-400{% elif cat_color == 'rose' %}bg-rose-400{% elif cat_color == 'violet' %}bg-violet-400{% elif cat_color == 'teal' %}bg-teal-400{% elif cat_color == 'sky' %}bg-sky-400{% else %}bg-slate-400{% endif %}"></span>
+                            <span class="truncate max-w-[120px]">{{ cat_name }}</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón ON/OFF de Seguimiento Integrado en la Cabecera -->
+            <button hx-post="/web/items/{{ item.item_id }}/toggle" 
+                    class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-rose-400 hover:border-rose-800/80 transition shadow-sm flex-shrink-0" 
+                    title="Pausar seguimiento">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 0M12 3v9"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Bloque de Precios -->
+        <div class="w-full bg-slate-800/70 border border-slate-700/80 rounded-xl p-3 mb-2.5 shadow-sm space-y-2.5">
+            <!-- Fila Principal de Precios -->
+            <div class="flex items-center justify-between">
+                <!-- Bloque Precio Actual -->
+                <div class="flex-1 min-w-0 pr-1">
+                    <div class="flex items-center space-x-1.5">
+                        <svg class="w-3.5 h-3.5 {% if is_good_price %}text-emerald-400{% else %}text-sky-400{% endif %} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                        </svg>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Actual</span>
+                    </div>
+                    <div class="mt-1">
+                        {% if cur_price is not none %}
+                            <span class="text-sm font-black {% if is_good_price %}text-emerald-400{% else %}text-white{% endif %} tracking-tight"
+                                  data-price-val="{{ cur_price }}" 
+                                  data-price-curr="{{ item.currency or 'EUR' }}">
+                                {{ "%.2f"|format(cur_price|float)|replace('.', ',') }} <span class="text-[10px] font-normal {% if is_good_price %}text-emerald-400/70{% else %}text-slate-400{% endif %}">{{ item.currency or 'EUR' }}</span>
+                            </span>
+                        {% else %}
+                            <span class="text-slate-500 text-xs font-semibold">Pendiente</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Conector Central: Pastilla OBJETIVO -->
+                <div class="px-2 flex-shrink-0 flex items-center justify-center">
+                    {% if is_good_price %}
+                        <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/60 text-[10px] font-black text-emerald-300 uppercase tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.25)] animate-pulse">
+                            <span>🎯</span>
+                            <span>Objetivo</span>
+                        </span>
+                    {% else %}
+                        <div class="h-8 w-[1px] bg-slate-700/70"></div>
+                    {% endif %}
+                </div>
+
+                <!-- Bloque Precio Objetivo -->
+                <div class="flex-1 min-w-0 pl-1 text-right">
+                    <div class="flex items-center justify-end space-x-1.5">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Objetivo</span>
+                        {% if target_p is not none %}
+                            {% if cond == 'gte' %}
+                                <svg class="w-3.5 h-3.5 {% if is_good_price %}text-emerald-400{% else %}text-sky-400{% endif %} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Alerta cuando el precio suba o supere el objetivo">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                </svg>
+                            {% else %}
+                                <svg class="w-3.5 h-3.5 {% if is_good_price %}text-emerald-400{% else %}text-sky-400{% endif %} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Alerta cuando el precio baje o esté por debajo del objetivo">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
+                                </svg>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="mt-1">
+                        {% if target_p is not none %}
+                            <span class="text-sm font-black {% if is_good_price %}text-emerald-400{% else %}text-white{% endif %} tracking-tight" data-price-val="{{ target_p }}" data-price-curr="{{ item.currency or 'EUR' }}">
+                                {{ "%.2f"|format(target_p|float)|replace('.', ',') }} <span class="text-[10px] font-normal {% if is_good_price %}text-emerald-400/70{% else %}text-slate-400{% endif %}">{{ item.currency or 'EUR' }}</span>
+                            </span>
+                        {% else %}
+                            <span class="text-slate-500 text-xs">Sin alerta</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadatos de Comprobación: Última actualización y Frecuencia -->
+            <div class="pt-2 border-t border-slate-700/60 flex items-center justify-between text-[10px] text-slate-400">
+                <div class="flex items-center space-x-1 truncate">
+                    <span class="text-slate-400">Última actualización:</span>
+                    <span class="text-slate-300 font-medium">
+                        {{ last_check.started_at.strftime('%d/%m/%Y %H:%M') if last_check and last_check.started_at else 'Pendiente' }}
+                    </span>
+                </div>
+                <div class="text-slate-300 text-right truncate font-medium max-w-[110px]" title="{{ item_data.freq_human }}">
+                    {{ item_data.freq_human }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Fila de Mercado Alineada a la Derecha -->
+        <div class="w-full px-1 py-1 text-[11px] text-slate-400 mb-2 text-right truncate">
+            Hay <strong class="text-slate-200 font-mono">{{ listings_cnt if listings_cnt is not none else '0' }}</strong> unidades en el mercado de 
+            <a href="{{ item.steam_url }}" target="_blank" rel="noopener noreferrer" 
+               class="font-bold text-slate-300 hover:text-sky-400 transition ml-1 inline-flex items-center space-x-1 group/steam align-middle"
+               title="Abrir en Steam Community Market">
+                {{ steam_icon(class="w-3.5 h-3.5 text-sky-400 group-hover/steam:text-sky-300 fill-current") }}
+                <span>Steam</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Botonera de Acción Inferior -->
+    <div class="w-full mt-1">
+        <button type="button" 
+                onclick="startCheckSingleItem({{ item.item_id }}, '{{ item.market_hash_name|replace("'", "\\'") }}')" 
+                class="w-full py-2 px-3 rounded-xl bg-slate-800/90 hover:bg-sky-600 text-sky-400 hover:text-white border border-slate-700 hover:border-sky-500 font-bold text-xs transition flex items-center justify-center space-x-1.5 shadow-sm" 
+                title="Comprobar precio ahora">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Comprobar</span>
+        </button>
+    </div>
+</div>

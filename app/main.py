@@ -1,11 +1,10 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database.session import Base, engine
-from app.plugins.registry import registry
 from app.api.router import router as api_router
 from app.web.router import router as web_router
 
@@ -18,25 +17,21 @@ logger = logging.getLogger("steamtracker.api")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Inicialización en el arranque
     logger.info("Iniciando SteamTracker API & Web...")
-    # Crear tablas en SQLite si no existen y auto-migrar columnas
-    Base.metadata.create_all(bind=engine)
-    from app.database.session import auto_migrate_db
-    auto_migrate_db()
-    # Autodescubrimiento de plugins
-    registry.discover_plugins()
-    logger.info(f"Plugins registrados: {list(registry.list_plugins().keys())}")
     yield
-    # Limpieza en el apagado
     logger.info("Apagando SteamTracker...")
 
 app = FastAPI(
     title="SteamTracker API",
-    description="Plataforma modular self-hosted para monitorización de precios en Steam Community Market",
+    description="Plataforma de seguimiento y monitorización de precios en Steam Community Market",
     version="1.0.0",
     lifespan=lifespan
 )
+
+# Archivos Estáticos
+static_dir = os.path.join(os.path.dirname(__file__), "web", "static")
+os.makedirs(static_dir, exist_ok=True)
+app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 # Incluir Rutas
 app.include_router(web_router)

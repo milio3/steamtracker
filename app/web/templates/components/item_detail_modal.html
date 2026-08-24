@@ -1,0 +1,281 @@
+{% from "components/icons.html" import steam_icon %}
+
+<div class="space-y-5">
+    <!-- Cabecera del Modal -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3.5 border-b border-slate-800">
+        <div class="flex items-center space-x-3.5 min-w-0 flex-1">
+            <!-- Miniatura Grande 56x56 -->
+            <div class="w-14 h-14 rounded-2xl bg-slate-950 border border-slate-800 p-1 flex-shrink-0 flex items-center justify-center shadow-inner">
+                {% if item.item_icon_url %}
+                    <img src="{{ item.item_icon_url }}" class="w-full h-full object-contain" alt="">
+                {% else %}
+                    <span class="text-2xl">🏷️</span>
+                {% endif %}
+            </div>
+            
+            <!-- Nombre del Objeto y Categoría Debajo -->
+            <div class="truncate flex-1 min-w-0">
+                <h3 class="text-base font-bold text-white leading-tight truncate" title="{{ item.market_hash_name }}">
+                    {{ item.market_hash_name }}
+                </h3>
+                <div class="mt-1">
+                    <span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] font-semibold text-slate-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                        <span class="truncate">{{ item.category or 'Sin categorizar' }}</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botones de Acción Superiores -->
+        <div class="flex items-center space-x-2.5 flex-shrink-0">
+            <!-- Botón Ver en Steam con SVG Oficial -->
+            <a href="{{ item.steam_url }}" target="_blank" rel="noopener noreferrer" 
+               class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition shadow-sm group"
+               title="Ver artículo en Steam Community Market">
+                {{ steam_icon(class="w-4 h-4 mr-1.5 flex-shrink-0 text-sky-400 fill-current") }}
+                <span>Ver en Steam</span>
+            </a>
+
+            <!-- Botón Papelera Eliminar -->
+            <button type="button" 
+                    onclick="deleteModalItem({{ item.item_id }}, '{{ item.market_hash_name|replace("'", "\\'") }}')" 
+                    class="p-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/40 border border-slate-700 hover:border-rose-800/80 text-slate-300 hover:text-rose-400 transition shadow-sm hover:shadow-[0_0_12px_rgba(244,63,94,0.3)]" 
+                    title="Eliminar de la lista de seguimiento">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+            </button>
+
+            <!-- Botón Cerrar Modal -->
+            <button type="button" onclick="closeItemDetailModal(true)" class="text-slate-400 hover:text-white text-xl font-bold p-1" title="Cerrar y descartar cambios">&times;</button>
+        </div>
+    </div>
+
+    <!-- Grid de Dos Columnas -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Columna Izquierda: Formulario de Configuración -->
+        <div class="lg:col-span-5 bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+            <div class="space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
+                    <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    <span>Configuración de Seguimiento</span>
+                </h4>
+
+                <form id="item-edit-form" method="POST" action="/web/items/{{ item.item_id }}/edit" onsubmit="submitModalItemEdit(event, {{ item.item_id }}); return false;" class="space-y-3">
+                    <input type="hidden" name="steam_url" value="{{ item.steam_url }}">
+                    <input type="hidden" name="currency" value="{{ item.currency or 'EUR' }}">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Nombre Oficial en Mercado</label>
+                        <input type="text" name="name" value="{{ item.market_hash_name }}" required 
+                               class="w-full h-9 rounded-lg bg-slate-900 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:outline-none font-normal">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Categoría</label>
+                            <select name="category" class="w-full h-9 rounded-lg bg-slate-900 border border-slate-800 text-white px-2.5 text-xs focus:border-sky-500 focus:outline-none font-normal">
+                                {% for cat in categories %}
+                                    <option value="{{ cat }}" {% if item.category == cat %}selected{% endif %}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Frecuencia</label>
+                            <select name="cron_expression" class="w-full h-9 rounded-lg bg-slate-900 border border-slate-800 text-white px-2.5 text-xs focus:border-sky-500 focus:outline-none font-normal">
+                                <option value="*/15 * * * *" {% if item.cron_expression == '*/15 * * * *' %}selected{% endif %}>Cada 15 min</option>
+                                <option value="*/30 * * * *" {% if item.cron_expression == '*/30 * * * *' %}selected{% endif %}>Cada 30 min</option>
+                                <option value="0 * * * *" {% if item.cron_expression == '0 * * * *' %}selected{% endif %}>Cada 1 hora</option>
+                                <option value="0 */6 * * *" {% if item.cron_expression == '0 */6 * * *' %}selected{% endif %}>Cada 6 horas</option>
+                                <option value="0 0 * * *" {% if item.cron_expression == '0 0 * * *' %}selected{% endif %}>Una vez al día</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Condición Alerta y Precio Objetivo -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Condición Alerta</label>
+                            <div class="relative custom-select-container">
+                                <button type="button" class="trigger-btn w-full h-9 rounded-lg bg-slate-900 border border-slate-800 text-white px-2.5 text-xs focus:border-sky-500 focus:outline-none flex items-center justify-between font-normal" onclick="toggleCustomDropdown(this)">
+                                    <span class="flex items-center space-x-1.5 label-container">
+                                        {% if cond == 'gte' %}
+                                            <svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                            </svg>
+                                            <span class="text-slate-200">Por encima de</span>
+                                        {% else %}
+                                            <svg class="w-4 h-4 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
+                                            </svg>
+                                            <span class="text-slate-200">Por debajo de</span>
+                                        {% endif %}
+                                    </span>
+                                    <svg class="w-3 h-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div class="absolute z-50 mt-1 w-full rounded-lg bg-slate-900 border border-slate-800 shadow-xl hidden options-menu">
+                                    <div class="py-1">
+                                        <button type="button" class="w-full px-2.5 py-2 text-left text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center space-x-1.5" onclick="selectCustomOption(this, 'lte')">
+                                            <svg class="w-4 h-4 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
+                                            </svg>
+                                            <span class="text-slate-200">Por debajo de</span>
+                                        </button>
+                                        <button type="button" class="w-full px-2.5 py-2 text-left text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center space-x-1.5" onclick="selectCustomOption(this, 'gte')">
+                                            <svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                            </svg>
+                                            <span class="text-slate-200">Por encima de</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <input type="hidden" name="target_price_condition" value="{{ cond }}">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Precio objetivo</label>
+                            <input type="text" name="target_price" 
+                                   value="{{ "%.2f"|format(item.target_price|float)|replace('.', ',') if item.target_price is not none else '' }}" 
+                                   placeholder="Ej: 2,50" 
+                                   class="w-full h-9 rounded-lg bg-slate-900 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:outline-none font-normal">
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="button" 
+                                onclick="submitModalItemEdit(event, {{ item.item_id }})" 
+                                class="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-sky-600 border border-slate-700 hover:border-sky-500 text-slate-200 hover:text-white text-xs font-bold transition shadow-sm flex items-center justify-center space-x-1.5 cursor-pointer">
+                            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            <span>Guardar Cambios</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Gráfica + Últimos Registros + Comprobaciones Totales -->
+        <div class="lg:col-span-7 space-y-4">
+            <!-- Gráfica de Precios -->
+            <div class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300">Evolución del Precio</h4>
+                    <span class="text-[11px] text-slate-400">Historial reciente ({{ freq_human|lower }})</span>
+                </div>
+                <div class="relative w-full h-36">
+                    <canvas id="modalPriceChart"
+                            data-labels='{{ chart_labels | tojson }}'
+                            data-prices='{{ chart_prices | tojson }}'
+                            data-target-price='{{ target_price if target_price is not none else "null" }}'
+                            data-condition='{{ cond }}'></canvas>
+                </div>
+            </div>
+
+            <!-- Bloque 1: Últimos Registros -->
+            <div class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between mb-1">
+                    <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Últimos Registros</h4>
+                    <span class="text-[10px] text-slate-500 font-mono">Máx. 3 comprobaciones</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-xs text-left">
+                        <thead>
+                            <tr class="text-slate-500 font-bold border-b border-slate-800/80 text-[10px]">
+                                <th class="pb-1.5 px-2">ESTADO / FECHA</th>
+                                <th class="pb-1.5 px-2 text-center">EN VENTA</th>
+                                <th class="pb-1.5 px-2 text-center">TENDENCIA</th>
+                                <th class="pb-1.5 px-2 text-right">PRECIO</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/40 text-slate-300">
+                            {% for row in checks_list %}
+                            {% set chk = row.check %}
+                            {% set trend = row.trend %}
+                            {% set is_good = row.is_good %}
+                            {% set p = chk.result.data.price if chk.result and chk.result.data else None %}
+                            {% set offers = chk.result.data.listings_count if chk.result and chk.result.data else None %}
+                            <tr>
+                                <td class="py-2.5 px-2 text-slate-400 font-mono text-[11px] whitespace-nowrap">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="w-2 h-2 rounded-full flex-shrink-0 {% if chk.status == 'SUCCESS' %}bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]{% else %}bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.6)]{% endif %}" title="{{ 'Correcto' if chk.status == 'SUCCESS' else 'Error' }}"></span>
+                                        <span>{{ chk.started_at.strftime('%d/%m/%Y %H:%M') }}</span>
+                                    </div>
+                                </td>
+
+                                <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                                    <span class="font-mono text-slate-400 text-xs">{{ offers if offers is not none else '-' }}</span>
+                                </td>
+
+                                <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                                    <div class="flex items-center justify-center">
+                                        {% if trend == 'up' %}
+                                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Subió respecto a la comprobación anterior">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                                            </svg>
+                                        {% elif trend == 'down' %}
+                                            <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Bajó respecto a la comprobación anterior">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/>
+                                            </svg>
+                                        {% else %}
+                                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Sin variación">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14"/>
+                                            </svg>
+                                        {% endif %}
+                                    </div>
+                                </td>
+
+                                <td class="py-2.5 px-2 text-right font-bold whitespace-nowrap text-xs">
+                                    {% if p is not none %}
+                                        <span class="{% if is_good %}text-emerald-400 font-black{% else %}text-slate-200{% endif %}">
+                                            {{ "%.2f"|format(p|float)|replace('.', ',') }} €
+                                        </span>
+                                    {% else %}
+                                        <span class="text-rose-400 text-[10px]">Error</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="py-4 text-center text-slate-500 text-xs">
+                                    No hay registros de comprobación.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Bloque 2: Comprobaciones Totales -->
+            <div class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Comprobaciones totales:</span>
+                        <div class="flex items-center space-x-1.5 text-xs">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-bold" title="Total de comprobaciones">
+                                {{ total_checks }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-emerald-400 font-bold" title="Comprobaciones correctas">
+                                {{ success_checks }}
+                            </span>
+                            {% if error_checks > 0 %}
+                            <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-rose-400 font-bold" title="Errores">
+                                {{ error_checks }}
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <button type="button" 
+                            onclick="startCheckSingleItem({{ item.item_id }}, '{{ item.market_hash_name|replace("'", "\\'") }}'); closeItemDetailModal(false);" 
+                            class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-sky-600 text-sky-400 hover:text-white border border-slate-700 hover:border-sky-500 transition shadow-sm"
+                            title="Comprobar precio ahora">
+                        <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span>Comprobar ahora</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

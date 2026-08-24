@@ -1,0 +1,46 @@
+{% set item = item_data.item %}
+{% set cur_price = item_data.current_price %}
+{% set last_check = item_data.latest_check %}
+
+<div class="bg-slate-900/50 hover:bg-slate-900 border border-slate-800/60 rounded-xl px-4 py-2.5 flex items-center justify-between gap-4 text-xs transition">
+    <!-- Miniatura y Nombre -->
+    <div class="flex items-center space-x-3 truncate min-w-0 flex-1">
+        <div class="w-7 h-7 rounded-lg bg-slate-950 border border-slate-800 p-0.5 flex-shrink-0 flex items-center justify-center cursor-pointer hover:border-sky-500/50 transition"
+             onclick="openItemDetailModal({{ item.item_id }})" title="Ver ficha y configurar">
+            {% if item.item_icon_url %}
+                <img src="{{ item.item_icon_url }}" class="w-full h-full object-contain opacity-70" alt="">
+            {% else %}
+                <span class="text-xs">🏷️</span>
+            {% endif %}
+        </div>
+        
+        <div class="truncate">
+            <button type="button" onclick="openItemDetailModal({{ item.item_id }})" class="font-bold text-slate-400 hover:text-white truncate transition text-left block" title="Ver ficha y configurar">
+                {{ item.market_hash_name }}
+            </button>
+            <span class="text-[10px] text-slate-500 block mt-0.5">{{ item.category or 'Sin categorizar' }}</span>
+        </div>
+    </div>
+
+    <!-- Precio y Fecha de Última Actualización -->
+    <div class="flex items-center space-x-4 flex-shrink-0 text-right">
+        <span class="text-slate-300 font-bold text-xs">
+            {{ ("%.2f"|format(cur_price|float)|replace('.', ',') ~ " €") if cur_price is not none else 'Pendiente' }}
+        </span>
+
+        <span class="text-[11px] text-slate-500 whitespace-nowrap">
+            Última actualización: {{ last_check.started_at.strftime('%d/%m/%Y %H:%M') if last_check and last_check.started_at else 'Pendiente' }}
+        </span>
+    </div>
+
+    <!-- Botonera: Solo Botón Power Reanudar -->
+    <div class="flex items-center flex-shrink-0">
+        <button hx-post="/web/items/{{ item.item_id }}/toggle" 
+                class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-emerald-400 hover:border-emerald-800/80 transition shadow-sm"
+                title="Reanudar seguimiento">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 0M12 3v9"/>
+            </svg>
+        </button>
+    </div>
+</div>

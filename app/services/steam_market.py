@@ -7,6 +7,30 @@ from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
+import time
+import random
+
+def _fetch_with_backoff(client, url, max_retries=4):
+    """Realiza una peticion GET con reintentos exponenciales para el HTTP 429 Rate Limit de Steam."""
+    base_wait = 2.0
+    for attempt in range(max_retries):
+        try:
+            res = client.get(url)
+            if res.status_code == 429:
+                wait_time = base_wait * (2 ** attempt) + random.uniform(0.1, 1.0)
+                logger.warning(f"[Rate Limit] HTTP 429 en {url}. Reintentando en {wait_time:.1f}s (intento {attempt+1}/{max_retries})")
+                time.sleep(wait_time)
+                continue
+            return res
+        except httpx.RequestError as e:
+            if attempt == max_retries - 1:
+                raise
+            wait_time = base_wait * (2 ** attempt) + random.uniform(0.1, 1.0)
+            logger.warning(f"[Error] Error de conexion: {e}. Reintentando en {wait_time:.1f}s")
+            time.sleep(wait_time)
+            
+    return res
+
 # Caché en memoria de nombres de juegos
 _GAME_NAME_CACHE: Dict[int, str] = {
     730: "Counter-Strike 2",
@@ -19,7 +43,7 @@ _GAME_NAME_CACHE: Dict[int, str] = {
     230410: "Warframe",
     289070: "Sid Meier's Civilization VI",
     291550: "Brawlhalla",
-    3678970: "Shadow Bow"
+    3678970: "Task Bar Hero"
 }
 
 # Diccionario de desgaste y calidades específicas de Counter-Strike 2
@@ -53,7 +77,7 @@ def get_game_name_by_appid(appid: int) -> str:
     try:
         url = f"https://store.steampowered.com/api/appdetails?appids={appid}"
         with httpx.Client(timeout=6.0) as client:
-            res = client.get(url)
+            res = _fetch_with_backoff(client, url)
             if res.status_code == 200:
                 data = res.json()
                 if str(appid) in data and data[str(appid)].get("success"):
@@ -128,6 +152,7 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
     lowest_price = None
     median_price = None
     volume = None
+    listings_count = None
     item_icon_url = None
     canonical_hash_name = initial_hash_name
     item_title = initial_hash_name
@@ -139,7 +164,7 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
     try:
         with httpx.Client(timeout=15.0, headers=headers, follow_redirects=True) as client:
             # 1. Consultar la página web del listado para obtener metadatos e imagen
-            res_page = client.get(direct_fetch_url)
+            res_page = _fetch_with_backoff(client, direct_fetch_url)
             if res_page.status_code == 200:
                 soup = BeautifulSoup(res_page.text, "html.parser")
                 
@@ -182,6 +207,14 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                 elif img_tag and img_tag.find("img"):
                     item_icon_url = img_tag.find("img").get("src")
 
+                # Extraer conteo de listados a la venta desde el HTML (ej: "34 en venta")
+                count_elem = soup.find("span", id="searchResults_total") or soup.find(class_="market_commodity_orders_header_promoted")
+                if count_elem:
+                    count_text = count_elem.text.replace(".", "").replace(",", "").strip()
+                    c_match = re.search(r'\d+', count_text)
+                    if c_match:
+                        listings_count = int(c_match.group(0))
+
                 # Extraer nombre del juego si está en la página
                 game_elem = soup.find("div", id="largeiteminfo_game_name") or soup.find("span", class_="market_listing_game_name")
                 if game_elem and game_elem.text.strip():
@@ -213,61 +246,77 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                 }
 
             # 2. Consultar el precio en priceoverview API usando el nombre en inglés original (canonical_hash_name)
-            if lowest_price is None:
+            if lowest_price is None or volume is None:
                 api_url = f"https://steamcommunity.com/market/priceoverview/?appid={appid}&currency={currency_code}&market_hash_name={urllib.parse.quote(canonical_hash_name)}"
                 try:
-                    res_api = client.get(api_url)
+                    res_api = _fetch_with_backoff(client, api_url)
                     if res_api.status_code == 200:
                         data = res_api.json()
                         if data.get("success"):
                             raw_lowest = data.get("lowest_price") or data.get("median_price")
-                            if raw_lowest:
+                            if raw_lowest and lowest_price is None:
                                 val = clean_and_parse_price(raw_lowest)
                                 if val is not None:
                                     lowest_price = val
                             if data.get("volume"):
-                                volume = data.get("volume")
+                                volume = str(data.get("volume"))
                 except Exception as api_err:
                     logger.debug(f"Error consultando priceoverview: {api_err}")
 
             # 3. Si priceoverview no devolvió precio (ej: item de tipo Commodity), consultar itemordershistogram
-            if lowest_price is None and res_page and res_page.status_code == 200:
+            if (lowest_price is None or listings_count is None) and res_page and res_page.status_code == 200:
                 nameid_match = re.search(r'Market_LoadOrderSpread\(\s*(\d+)\s*\)', res_page.text)
                 if nameid_match:
                     item_nameid = nameid_match.group(1)
                     histogram_url = f"https://steamcommunity.com/market/itemordershistogram?country=ES&language=spanish&currency={currency_code}&item_nameid={item_nameid}&two_factor=0"
                     try:
-                        res_hist = client.get(histogram_url)
+                        res_hist = _fetch_with_backoff(client, histogram_url)
                         if res_hist.status_code == 200:
                             hist_data = res_hist.json()
                             if hist_data.get("success") == 1 or hist_data.get("success") is True:
                                 lowest_str = hist_data.get("lowest_price")
-                                if lowest_str:
+                                if lowest_str and lowest_price is None:
                                     val = clean_and_parse_price(lowest_str)
                                     if val is not None:
                                         lowest_price = val
-                                elif hist_data.get("sell_order_graph"):
+                                elif hist_data.get("sell_order_graph") and lowest_price is None:
                                     first_order = hist_data["sell_order_graph"][0]
                                     lowest_price = round(float(first_order[0]), 2)
+                                
+                                # Extraer total de pedidos de venta en histograma
+                                if hist_data.get("sell_order_count"):
+                                    c_val = re.search(r'\d+', str(hist_data.get("sell_order_count")).replace(".", "").replace(",", ""))
+                                    if c_val:
+                                        listings_count = int(c_val.group(0))
+                                elif hist_data.get("sell_order_summary"):
+                                    summary_soup = BeautifulSoup(hist_data["sell_order_summary"], "html.parser")
+                                    first_b = summary_soup.find("span", class_="market_commodity_orders_header_promoted") or summary_soup.find("b")
+                                    if first_b:
+                                        c_val = re.search(r'\d+', first_b.text.replace(".", "").replace(",", ""))
+                                        if c_val:
+                                            listings_count = int(c_val.group(0))
                     except Exception as hist_err:
                         logger.debug(f"Error consultando itemordershistogram: {hist_err}")
 
             # 4. Consulta de respaldo mediante search/render API de Steam Market
-            if lowest_price is None:
+            if lowest_price is None or listings_count is None or not item_icon_url:
                 search_url = f"https://steamcommunity.com/market/search/render/?query={urllib.parse.quote(canonical_hash_name)}&start=0&count=5&search_descriptions=0&sort_column=default&sort_dir=desc&appid={appid}&norender=1"
                 try:
-                    res_search = client.get(search_url)
+                    res_search = _fetch_with_backoff(client, search_url)
                     if res_search.status_code == 200:
                         search_data = res_search.json()
                         if search_data.get("success") and search_data.get("results"):
                             for r_item in search_data["results"]:
                                 if r_item.get("hash_name") == canonical_hash_name or r_item.get("name") == canonical_hash_name:
-                                    if r_item.get("sell_price"):
-                                        lowest_price = round(float(r_item["sell_price"]) / 100.0, 2)
-                                    elif r_item.get("sale_price_text"):
-                                        val = clean_and_parse_price(r_item["sale_price_text"])
-                                        if val is not None:
-                                            lowest_price = val
+                                    if lowest_price is None:
+                                        if r_item.get("sell_price"):
+                                            lowest_price = round(float(r_item["sell_price"]) / 100.0, 2)
+                                        elif r_item.get("sale_price_text"):
+                                            val = clean_and_parse_price(r_item["sale_price_text"])
+                                            if val is not None:
+                                                lowest_price = val
+                                    if listings_count is None and r_item.get("sell_listings"):
+                                        listings_count = int(r_item["sell_listings"])
                                     if not item_icon_url and r_item.get("asset_description", {}).get("icon_url"):
                                         icon_hash = r_item["asset_description"]["icon_url"]
                                         item_icon_url = f"https://community.cloudflare.steamstatic.com/economy/image/{icon_hash}"
@@ -279,7 +328,7 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
             if lowest_price is None:
                 render_url = f"https://steamcommunity.com/market/listings/{appid}/{urllib.parse.quote(canonical_hash_name)}/render/?query=&start=0&count=5&country=ES&language=spanish&currency={currency_code}"
                 try:
-                    res_render = client.get(render_url)
+                    res_render = _fetch_with_backoff(client, render_url)
                     if res_render.status_code == 200:
                         render_data = res_render.json()
                         if render_data.get("success") and render_data.get("results_html"):
@@ -290,6 +339,8 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
                                 if val:
                                     lowest_price = val
                                     break
+                            if listings_count is None and render_data.get("total_count"):
+                                listings_count = int(render_data["total_count"])
                 except Exception as render_err:
                     logger.debug(f"Error consultando render API: {render_err}")
 
@@ -307,6 +358,7 @@ def verify_steam_market_item(url_or_name: str, currency: str = "USD") -> Dict[st
         "lowest_price": lowest_price,
         "currency": currency.upper(),
         "volume": volume,
+        "listings_count": listings_count,
         "item_icon_url": item_icon_url,
         "market_url": final_market_url,
         "original_url": url_or_name,

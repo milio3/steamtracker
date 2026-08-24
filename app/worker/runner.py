@@ -7,9 +7,9 @@ from typing import Dict, Any, Tuple
 from croniter import croniter
 from sqlalchemy.orm import Session
 
-from app.models.script import Script, ScriptState
-from app.models.execution import Execution, ExecutionStatus
-from app.plugins.registry import registry
+from app.models.item import TrackedItem as Item, ItemState
+from app.models.check import PriceCheck, CheckStatus
+from app.services.steam_market import verify_steam_market_item
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ def compute_next_run(cron_expr: str, base_time: datetime.datetime = None) -> dat
         "0 * * * *": datetime.timedelta(hours=1),
         "0 */2 * * *": datetime.timedelta(hours=2),
         "0 */4 * * *": datetime.timedelta(hours=4),
+        "0 */6 * * *": datetime.timedelta(hours=6),
         "0 */8 * * *": datetime.timedelta(hours=8),
         "0 */12 * * *": datetime.timedelta(hours=12),
         "0 0 * * *": datetime.timedelta(days=1),
@@ -45,37 +46,36 @@ def compute_next_run(cron_expr: str, base_time: datetime.datetime = None) -> dat
     except Exception:
         return base_time + datetime.timedelta(minutes=30)
 
-def execute_script(db: Session, script_id: int, trigger_type: str = "MANUAL") -> Execution:
+def execute_check(db: Session, item_id: int, trigger_type: str = "MANUAL") -> PriceCheck:
     """
-    Ejecuta un script específico de forma segura y aislada:
+    Ejecuta una comprobación de precio para un item específico de forma segura:
     1. Verifica que exista y no esté ya en ejecución.
-    2. Cambia su estado a RUNNING y registra la ejecución con su trigger_type.
-    3. Redirige logs temporalmente para capturar stdout/stderr del plugin.
-    4. Invoca plugin.run(config).
-    5. Guarda resultado, actualiza estados y calcula next_run_at tras la ejecución.
+    2. Cambia su estado a RUNNING y registra el PriceCheck.
+    3. Consulta Steam Market vía verify_steam_market_item.
+    4. Guarda resultado, actualiza estados y calcula next_run_at tras la ejecución.
     """
-    script = db.query(Script).filter(Script.id == script_id).first()
-    if not script:
-        raise ValueError(f"Script con ID {script_id} no encontrado")
+    item = db.query(Item).filter(Item.item_id == item_id).first()
+    if not item:
+        raise ValueError(f"Item con ID {item_id} no encontrado")
 
-    if script.state == ScriptState.RUNNING:
-        logger.warning(f"Script {script.name} (ID: {script_id}) ya está en estado RUNNING. Se omite ejecución simultánea.")
+    if item.state == ItemState.RUNNING:
+        logger.warning(f"Item {item.market_hash_name} (ID: {item_id}) ya está en estado RUNNING. Se omite ejecución simultánea.")
         return None
 
     # Inicializar registro de ejecución
-    prev_state = script.state
-    script.state = ScriptState.RUNNING
+    prev_state = item.state
+    item.state = ItemState.RUNNING
     db.commit()
 
-    execution = Execution(
-        script_id=script.id,
-        started_at=datetime.datetime.now(),
+    check = PriceCheck(
+        item_id=item.item_id,
         trigger_type=trigger_type,
-        status=ExecutionStatus.RUNNING
+        status=CheckStatus.RUNNING,
+        started_at=datetime.datetime.now()
     )
-    db.add(execution)
+    db.add(check)
     db.commit()
-    db.refresh(execution)
+    db.refresh(check)
 
     log_stream = io.StringIO()
     handler = logging.StreamHandler(log_stream)
@@ -87,49 +87,87 @@ def execute_script(db: Session, script_id: int, trigger_type: str = "MANUAL") ->
 
     result_data = None
     error_msg = None
-    status = ExecutionStatus.SUCCESS
+    status = CheckStatus.SUCCESS
 
     try:
-        plugin = registry.get(script.plugin_type)
-        if not plugin:
-            registry.discover_plugins()
-            plugin = registry.get(script.plugin_type)
+        currency = item.currency or "EUR"
+        logger.info(f"Iniciando comprobación de precio para '{item.market_hash_name}' en Steam Market ({currency})...")
+        
+        info = verify_steam_market_item(item.steam_url, currency=currency)
+        if not info.get("exists") or info.get("lowest_price") is None:
+            err_msg = info.get("error") or "No se pudo obtener el precio en vivo desde Steam Community Market."
+            raise ValueError(err_msg)
 
-        if not plugin:
-            raise RuntimeError(f"El tipo de plugin '{script.plugin_type}' no está registrado.")
+        lowest_price = info.get("lowest_price")
+        target_price = item.target_price
+        target_price_condition = item.target_price_condition or "lte"
 
-        logger.info(f"Iniciando ejecución de script '{script.name}' ({script.plugin_type})...")
-        result_data = plugin.run(script.config or {})
-        logger.info("Ejecución finalizada con éxito.")
+        alert_triggered = False
+        if target_price is not None and lowest_price is not None:
+            if target_price_condition == "gte":
+                if lowest_price >= float(target_price):
+                    alert_triggered = True
+                    logger.warning(f"¡ALERTA DE PRECIO! {lowest_price:.2f} {currency} >= objetivo {target_price:.2f} {currency}")
+            else:
+                if lowest_price <= float(target_price):
+                    alert_triggered = True
+                    logger.warning(f"¡ALERTA DE PRECIO! {lowest_price:.2f} {currency} <= objetivo {target_price:.2f} {currency}")
+
+        if info.get("item_icon_url") and not item.item_icon_url:
+            item.item_icon_url = info.get("item_icon_url")
+
+        game_title = info.get("game_name") or (item.category_rel.cat_name if item.category_rel else "Steam Game")
+
+        result_data = {
+            "success": True,
+            "data": {
+                "item": item.market_hash_name,
+                "item_title": info.get("item_title", item.market_hash_name),
+                "game_name": game_title,
+                "appid": item.steam_app_id or info.get("appid", 730),
+                "steam_url": info.get("market_url", item.steam_url),
+                "item_icon_url": item.item_icon_url or info.get("item_icon_url"),
+                "price": lowest_price,
+                "lowest_price": lowest_price,
+                "price_formatted": f"{lowest_price:.2f}",
+                "target_price": round(float(target_price), 2) if target_price is not None else None,
+                "currency": currency,
+                "alert_triggered": alert_triggered,
+                "volume": info.get("volume"),
+                "listings_count": info.get("listings_count"),
+                "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
+            },
+            "error": None
+        }
+        logger.info(f"Precio obtenido con éxito: {lowest_price:.2f} {currency}")
         
     except Exception as exc:
-        status = ExecutionStatus.ERROR
+        status = CheckStatus.ERROR
         error_msg = f"{type(exc).__name__}: {str(exc)}\n{traceback.format_exc()}"
-        logger.error(f"Error durante la ejecución del script: {error_msg}")
+        logger.error(f"Error durante la comprobación de precio: {error_msg}")
     finally:
         root_logger.removeHandler(handler)
         handler.flush()
         captured_logs = log_stream.getvalue()
         log_stream.close()
 
-    # Actualizar la ejecución
-    execution.finished_at = datetime.datetime.now()
-    execution.status = status
-    execution.result = result_data
-    execution.error_message = error_msg
-    execution.log_output = captured_logs
+    # Actualizar la comprobación
+    check.finished_at = datetime.datetime.now()
+    check.status = status
+    check.result = result_data
+    check.error_message = error_msg
+    check.log_output = captured_logs
     
-    # Actualizar el script
-    # Si estaba activo, permanece activo para reintentar en el próximo intervalo programado
-    script.state = ScriptState.ACTIVE if prev_state == ScriptState.ACTIVE else ScriptState.INACTIVE
+    # Actualizar el item
+    item.state = ItemState.ACTIVE if prev_state == ItemState.ACTIVE else ItemState.INACTIVE
 
-    if script.state == ScriptState.ACTIVE:
-        script.next_run_at = compute_next_run(script.cron_expression, execution.finished_at)
+    if item.state == ItemState.ACTIVE:
+        item.next_run_at = compute_next_run(item.cron_expression, check.finished_at)
     else:
-        script.next_run_at = None
+        item.next_run_at = None
 
     db.commit()
-    db.refresh(execution)
-    db.refresh(script)
+    db.refresh(check)
+    db.refresh(item)
 
-    return execution
+    return check

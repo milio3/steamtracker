@@ -1,0 +1,47 @@
+<!-- Modal de Progreso Paso a Paso (Comprobación Individual y Masiva) -->
+<div id="check-progress-modal" class="fixed top-16 bottom-[57px] inset-x-0 z-40 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4 sm:px-6 lg:px-8">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl p-6 space-y-5 shadow-2xl relative">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center space-x-2.5">
+                <span class="w-7 h-7 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 text-sm">
+                    🔄
+                </span>
+                <div>
+                    <h3 class="text-sm font-bold text-white tracking-wide" id="progress-modal-title">Comprobando Precios en Steam</h3>
+                    <p class="text-[11px] text-slate-400" id="progress-modal-subtitle">Consultando precios en vivo en Steam Community Market...</p>
+                </div>
+            </div>
+            <button type="button" id="progress-modal-close-btn" onclick="closeCheckProgressModal()" class="text-slate-400 hover:text-white text-lg p-1 hidden">&times;</button>
+        </div>
+
+        <!-- Barra de Progreso y Loader Animado -->
+        <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400 font-medium" id="progress-status-label">Iniciando consulta...</span>
+                <span class="text-sky-400 font-bold font-mono" id="progress-percent-label">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800/80 p-0.5">
+                <div id="progress-bar-fill" class="h-full bg-gradient-to-r from-sky-600 to-sky-400 rounded-full transition-all duration-300 w-0"></div>
+            </div>
+        </div>
+
+        <!-- Consola / Lista de Pasos en Vivo -->
+        <div class="bg-slate-950 rounded-xl border border-slate-800/80 p-3.5 max-h-56 overflow-y-auto space-y-2 font-mono text-xs" id="progress-steps-log">
+            <!-- Se añaden dinámicamente los pasos -->
+        </div>
+
+        <!-- Pie de Modal -->
+        <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2" id="progress-active-spinner">
+                <svg class="animate-spin h-4 w-4 text-sky-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                <span class="text-[11px] text-slate-400">Procesando petición con Steam...</span>
+            </div>
+            <button type="button" id="progress-finish-btn" onclick="closeCheckProgressModal(true)" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition shadow-sm hidden ml-auto">
+                Aceptar y Actualizar
+            </button>
+        </div>
+    </div>
+</div>

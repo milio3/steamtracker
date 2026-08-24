@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}SteamTracker - Monitor de Mercado Steam{% endblock %}</title>
+    <title>{% block title %}SteamTracker{% endblock %}</title>
+    <!-- Favicon SVG oficial de Steam azul celeste -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2338bdf8'%3E%3Cpath d='M12 2a10 10 0 0 0-10 10c0 4.74 3.3 8.71 7.74 9.72l2.36-3.41a3.46 3.46 0 0 1-.6-.06l-3.32 1.4a8.55 8.55 0 0 1-1.18-8.65c.34-.84.88-1.58 1.56-2.18A8.52 8.52 0 0 1 12 7.02c1.78 0 3.44.54 4.83 1.48l-2.61 2.61a3.5 3.5 0 0 0-4.57 1.83l-3.46-1.46c.14-.73.47-1.4 1-1.92l.02-.02a5.48 5.48 0 0 1 7.74 7.75l-2.61 2.61a3.5 3.5 0 0 0 2.87-2.87l3.46 1.46c-.34 1.76-1.57 3.23-3.23 3.92A10 10 0 0 0 12 2z'/%3E%3C/svg%3E">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -62,380 +64,45 @@
         <span class="text-xs font-semibold text-sky-400 tracking-wider">Consultando Steam Community Market...</span>
     </div>
 
-    <!-- Navbar -->
-    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-6">
-                <a href="/" class="flex items-center space-x-2 text-xl font-bold tracking-tight text-white hover:opacity-90 transition">
-                    <span class="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-slate-950 font-black text-lg">
-                        <svg class="w-5 h-5 text-slate-950 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.237 2.636 7.855 6.356 9.312l2.366-3.415c-.415-.494-.666-1.127-.666-1.821 0-1.611 1.306-2.917 2.917-2.917.472 0 .914.113 1.306.313l2.846-4.108c-.732-.828-1.782-1.353-2.952-1.353-2.209 0-4 1.791-4 4 0 .39.056.767.16 1.123l-2.316 3.342C4.945 15.342 4 13.782 4 12c0-4.411 3.589-8 8-8s8 3.589 8 8c0 3.738-2.57 6.877-6.046 7.763l-.707-1.021C14.41 18.243 15 17.198 15 16c0-1.657-1.343-3-3-3-.45 0-.872.1-1.25.279L8.85 10.42C9.72 9.549 10.92 9 12.25 9c2.623 0 4.75 2.127 4.75 4.75 0 1.25-.48 2.39-1.27 3.24l2.82 4.07C20.69 19.46 22 15.93 22 12c0-5.523-4.477-10-10-10z"/></svg>
-                    </span>
-                    <span>Steam<span class="text-sky-400">Tracker</span></span>
-                </a>
-
-                <!-- Mini Estadísticas Integradas en Navbar con Espaciado Cómodo -->
-                {% if metrics %}
-                <div class="hidden md:flex items-center space-x-3.5 text-xs border-l border-slate-800 pl-5 py-1">
-                    <span class="flex items-center text-slate-300">
-                        <strong class="text-white mr-1.5 font-bold">{{ metrics.total_scripts }}</strong> objetos
-                    </span>
-                    <span class="text-slate-600">&bull;</span>
-                    <span class="flex items-center text-emerald-400">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-2"></span>
-                        <strong class="mr-1.5 font-bold">{{ metrics.active_scripts }}</strong> activos
-                    </span>
-                    <span class="text-slate-600">&bull;</span>
-                    <span class="flex items-center text-slate-400">
-                        <strong class="text-slate-300 mr-1.5 font-bold">{{ metrics.inactive_scripts }}</strong> pausados
-                    </span>
-                    {% if metrics.error_scripts > 0 %}
-                    <span class="text-slate-600">&bull;</span>
-                    <span class="flex items-center text-rose-400">
-                        <strong class="mr-1.5 font-bold">{{ metrics.error_scripts }}</strong> alertas
-                    </span>
-                    {% endif %}
-                </div>
-                {% endif %}
-            </div>
-            
-            <nav class="flex items-center space-x-3">
-                <!-- Selector de Moneda Global (EUR / USD) -->
-                <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
-                    <button type="button" id="currency-btn-eur" onclick="setGlobalCurrency('EUR')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">EUR (€)</button>
-                    <button type="button" id="currency-btn-usd" onclick="setGlobalCurrency('USD')" class="px-2.5 py-1 rounded transition text-slate-400 hover:text-white">USD ($)</button>
-                </div>
-
-                <!-- Botón de Gestión de Categorías -->
-                <button type="button" onclick="openCategoriesModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center">
-                    <svg class="w-3.5 h-3.5 mr-1.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                    Categorías
-                </button>
-
-                <a href="/docs" target="_blank" class="text-xs font-medium text-slate-400 hover:text-white transition">API Docs</a>
-            </nav>
-        </div>
-    </header>
+    <!-- Navbar Global -->
+    {% include "components/navbar.html" %}
 
     <!-- Main Content -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Modal para Añadir Objeto a la Lista de Deseos -->
-    <div id="add-item-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 space-y-5 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 class="text-base font-bold text-white flex items-center">
-                    <span class="w-6 h-6 rounded-md bg-sky-500/20 text-sky-400 flex items-center justify-center mr-2 text-sm font-bold">+</span>
-                    Añadir Objeto a la Lista de Deseos
-                </h3>
-                <button type="button" onclick="closeAddItemModal()" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
-            </div>
+    <!-- Modales Globales de la Aplicación -->
+    {% include "components/add_item_modal.html" %}
+    {% include "components/categories_modal.html" %}
 
-            <form action="/web/scripts/create" method="POST" class="space-y-4" onsubmit="sanitizePriceInput(this)">
-                <!-- Enlace Inequívoco de Steam -->
-                <div>
-                    <label for="modal_steam_url" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-                        Enlace del Objeto en Steam Market *
-                    </label>
-                    <input type="url" id="modal_steam_url" name="steam_url" required 
-                           placeholder="https://steamcommunity.com/market/listings/730/..." 
-                           class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-mono">
-                    <span class="text-[11px] text-slate-500 mt-1 block">
-                        Copia la URL directa del mercado oficial de Steam.
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="modal_name" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Nombre (Opcional)</label>
-                        <input type="text" id="modal_name" name="name" 
-                               placeholder="Vacío para nombre original" 
-                               class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                    </div>
-
-                    <div>
-                        <label for="modal_category" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Categoría</label>
-                        <select id="modal_category" name="category" 
-                                class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                            <!-- Rellenado dinámicamente con Sin categorizar por defecto -->
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Frecuencia y Precio Objetivo -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-800 pt-3">
-                    <div>
-                        <label for="modal_target_price" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1 whitespace-nowrap">
-                            Precio Objetivo
-                        </label>
-                        <div class="flex items-center space-x-1.5">
-                            <select id="modal_target_price_condition" name="target_price_condition"
-                                    class="h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-2 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-semibold">
-                                <option value="lte" selected>&le; Menor</option>
-                                <option value="gte">&ge; Mayor</option>
-                            </select>
-                            <input type="text" inputmode="decimal" id="modal_target_price" name="target_price" 
-                                   placeholder="Ej: 80,00" 
-                                   class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="modal_currency" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Moneda Base</label>
-                        <select id="modal_currency" name="currency" 
-                                class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                            <option value="EUR" selected>EUR (€)</option>
-                            <option value="USD">USD ($)</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="modal_cron" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Frecuencia *</label>
-                        <select id="modal_cron" name="cron_expression" required 
-                                class="block w-full h-10 rounded-lg bg-slate-950 border border-slate-800 text-white px-3 text-xs focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                            <option value="*/5 * * * *">Cada 5 min</option>
-                            <option value="*/15 * * * *">Cada 15 min</option>
-                            <option value="*/30 * * * *" selected>Cada 30 min</option>
-                            <option value="0 * * * *">Cada 1 hora</option>
-                            <option value="0 */8 * * *">Cada 8 horas</option>
-                            <option value="0 0 * * *">Cada 1 día</option>
-                            <option value="0 0 * * 0">Cada 1 semana</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="pt-3 border-t border-slate-800 flex items-center justify-end space-x-2">
-                    <button type="button" onclick="closeAddItemModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">Cancelar</button>
-                    <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg shadow-sm transition">
-                        Verificar y Añadir
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal para Gestionar Categorías con Editor de Color -->
-    <div id="categories-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-5 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 class="text-base font-bold text-white flex items-center">
-                    <span class="mr-2">📁</span> Gestión de Categorías y Colores
-                </h3>
-                <button type="button" onclick="closeCategoriesModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
-            </div>
-
-            <!-- Formulario para Añadir Nueva Categoría con Paleta -->
-            <form action="/web/categories/create" method="POST" class="space-y-3">
-                <div class="flex space-x-2">
-                    <input type="text" name="name" required placeholder="Nombre de la categoría..." 
-                           class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
-                    <select name="color" class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:border-sky-500">
-                        <option value="sky">🔵 Azul Celeste</option>
-                        <option value="indigo">🟣 Índigo</option>
-                        <option value="violet">🪻 Violeta</option>
-                        <option value="teal">🟢 Turquesa</option>
-                        <option value="amber">🟠 Ámbar</option>
-                        <option value="cyan">🧊 Cian</option>
-                        <option value="slate">⚪ Gris Pizarra</option>
-                    </select>
-                    <button type="submit" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
-                        + Añadir
-                    </button>
-                </div>
-            </form>
-
-            <!-- Listado de Categorías Existentes -->
-            <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="categories-list-container">
-                <!-- Se cargan dinámicamente -->
-            </div>
-
-            <div class="pt-3 border-t border-slate-800 text-right">
-                <button type="button" onclick="closeCategoriesModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
-                    Cerrar
-                </button>
+    <!-- Modal Integral de Ficha y Edición de Objeto (max-w-7xl) -->
+    <div id="item-detail-modal" onclick="handleItemDetailModalBackdropClick(event)" class="fixed top-16 bottom-[57px] inset-x-0 z-40 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4 sm:px-6 lg:px-8">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-7xl p-6 shadow-2xl relative max-h-full overflow-y-auto" id="item-detail-modal-content">
+            <!-- Cargado dinámicamente vía fetch -->
+            <div class="py-12 text-center text-slate-400">
+                <svg class="animate-spin h-8 w-8 text-sky-400 mx-auto mb-3" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <p class="text-xs font-semibold">Cargando ficha del objeto...</p>
             </div>
         </div>
     </div>
 
-    <!-- Modal para Editar Categoría Existente (Nombre y Color) -->
-    <div id="edit-category-modal" class="fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                <h3 class="text-sm font-bold text-white">Editar Categoría</h3>
-                <button type="button" onclick="closeEditCategoryModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
-            </div>
-            <form action="/web/categories/rename" method="POST" class="space-y-3">
-                <input type="hidden" id="edit_old_name" name="old_name">
-                <div>
-                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Nombre</label>
-                    <input type="text" id="edit_new_name" name="new_name" required 
-                           class="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white focus:border-sky-500">
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Color</label>
-                    <select id="edit_color" name="color" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-200 focus:border-sky-500">
-                        <option value="sky">🔵 Azul Celeste</option>
-                        <option value="indigo">🟣 Índigo</option>
-                        <option value="violet">🪻 Violeta</option>
-                        <option value="teal">🟢 Turquesa</option>
-                        <option value="amber">🟠 Ámbar</option>
-                        <option value="cyan">🧊 Cian</option>
-                        <option value="slate">⚪ Gris Pizarra</option>
-                    </select>
-                </div>
-                <div class="pt-2 flex justify-end space-x-2">
-                    <button type="button" onclick="closeEditCategoryModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg">Cancelar</button>
-                    <button type="submit" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg shadow-sm">Guardar</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    <!-- Contenedor Global de Toasts / Notificaciones (Por encima del footer) -->
+    <div id="toast-container" class="fixed bottom-20 right-6 z-[9999] sm:bottom-20 sm:right-8 flex flex-col space-y-3 pointer-events-none"></div>
 
-    <!-- Footer -->
-    <footer class="border-t border-slate-800/80 bg-slate-900/40 py-5 text-center text-xs text-slate-500">
-        <p>Steam Community Market Tracker &bull; Monitor de precios para Raspberry Pi 4</p>
-    </footer>
+    <!-- Footer Global -->
+    {% include "components/footer.html" %}
 
-    <!-- Scripts Globales -->
-    <script>
-        const FX_EUR_TO_USD = 1.08;
-        const FX_USD_TO_EUR = 1 / 1.08;
+    <!-- Modal de Progreso de Comprobaciones -->
+    {% include "components/check_progress_modal.html" %}
 
-        function getStoredCurrency() {
-            return localStorage.getItem('m3_currency') || 'EUR';
-        }
-
-        function setGlobalCurrency(targetCurr) {
-            localStorage.setItem('m3_currency', targetCurr);
-            updateCurrencyUI(targetCurr);
-            document.dispatchEvent(new CustomEvent('currencyChanged', { detail: { currency: targetCurr } }));
-        }
-
-        function formatPriceWithComma(num) {
-            return num.toFixed(2).replace('.', ',');
-        }
-
-        function updateCurrencyUI(curr) {
-            const btnUsd = document.getElementById('currency-btn-usd');
-            const btnEur = document.getElementById('currency-btn-eur');
-            if (btnUsd && btnEur) {
-                if (curr === 'EUR') {
-                    btnEur.className = 'px-2.5 py-1 rounded bg-sky-600 text-white font-bold transition shadow-sm';
-                    btnUsd.className = 'px-2.5 py-1 rounded text-slate-400 hover:text-white transition';
-                } else {
-                    btnUsd.className = 'px-2.5 py-1 rounded bg-sky-600 text-white font-bold transition shadow-sm';
-                    btnEur.className = 'px-2.5 py-1 rounded text-slate-400 hover:text-white transition';
-                }
-            }
-
-            document.querySelectorAll('[data-price-val]').forEach(el => {
-                const baseVal = parseFloat(el.getAttribute('data-price-val'));
-                const baseCurr = el.getAttribute('data-price-curr') || 'EUR';
-                if (isNaN(baseVal)) return;
-
-                let convertedVal = baseVal;
-                if (baseCurr === 'USD' && curr === 'EUR') {
-                    convertedVal = baseVal * FX_USD_TO_EUR;
-                } else if (baseCurr === 'EUR' && curr === 'USD') {
-                    convertedVal = baseVal * FX_EUR_TO_USD;
-                }
-
-                const prefix = el.getAttribute('data-price-prefix') || '';
-                const suffix = ' ' + (curr === 'EUR' ? 'EUR' : 'USD');
-                el.innerText = prefix + formatPriceWithComma(convertedVal) + suffix;
-            });
-        }
-
-        function openAddItemModal() {
-            fetch('/api/categories-detailed').then(r => r.json()).then(cats => {
-                const sel = document.getElementById('modal_category');
-                if (sel) {
-                    sel.innerHTML = '';
-                    const optSin = document.createElement('option');
-                    optSin.value = 'Sin categorizar';
-                    optSin.textContent = 'Sin categorizar';
-                    optSin.selected = true;
-                    sel.appendChild(optSin);
-
-                    const sorted = cats.filter(c => c.name !== 'Sin categorizar').sort((a,b) => a.name.localeCompare(b.name));
-                    sorted.forEach(c => {
-                        const opt = document.createElement('option');
-                        opt.value = c.name;
-                        opt.textContent = c.name;
-                        sel.appendChild(opt);
-                    });
-                }
-                document.getElementById('add-item-modal').classList.remove('hidden');
-            });
-        }
-
-        function closeAddItemModal() {
-            document.getElementById('add-item-modal').classList.add('hidden');
-        }
-
-        function sanitizePriceInput(form) {
-            const input = form.querySelector('[name="target_price"]');
-            if (input && input.value) {
-                input.value = input.value.replace(',', '.');
-            }
-        }
-
-        function openCategoriesModal() {
-            fetch('/api/categories-detailed').then(r => r.json()).then(cats => {
-                const container = document.getElementById('categories-list-container');
-                container.innerHTML = '';
-                cats.forEach(c => {
-                    const row = document.createElement('div');
-                    row.className = 'flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs';
-                    const isProtected = (c.name === 'Sin categorizar');
-                    row.innerHTML = `
-                        <div class="flex items-center space-x-2">
-                            <span class="w-2.5 h-2.5 rounded-full ${c.style.dot}"></span>
-                            <span class="font-medium text-slate-200">${c.name}</span>
-                        </div>
-                        ${isProtected ? '<span class="text-[10px] text-slate-500 italic">Por defecto</span>' : `
-                        <div class="flex items-center space-x-1">
-                            <button type="button" onclick="openEditCategoryModal('${c.name}', '${c.color}')" class="p-1 text-slate-400 hover:text-sky-400 transition" title="Editar nombre y color">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                            </button>
-                            <form action="/web/categories/delete" method="POST" onsubmit="return confirm('¿Eliminar la categoría \\'${c.name}\\'?');" class="inline">
-                                <input type="hidden" name="name" value="${c.name}">
-                                <button type="submit" class="p-1 text-slate-400 hover:text-rose-400 transition" title="Eliminar">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                </button>
-                            </form>
-                        </div>`}
-                    `;
-                    container.appendChild(row);
-                });
-                document.getElementById('categories-modal').classList.remove('hidden');
-            });
-        }
-
-        function closeCategoriesModal() {
-            document.getElementById('categories-modal').classList.add('hidden');
-        }
-
-        function openEditCategoryModal(name, color) {
-            document.getElementById('edit_old_name').value = name;
-            document.getElementById('edit_new_name').value = name;
-            const sel = document.getElementById('edit_color');
-            if (sel) sel.value = color || 'sky';
-            document.getElementById('edit-category-modal').classList.remove('hidden');
-        }
-
-        function closeEditCategoryModal() {
-            document.getElementById('edit-category-modal').classList.add('hidden');
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            updateCurrencyUI(getStoredCurrency());
-        });
-        document.addEventListener('htmx:afterSwap', () => {
-            updateCurrencyUI(getStoredCurrency());
-        });
-    </script>
+    <!-- Scripts Modulares Estáticos -->
+    <script src="/static/js/toast.js"></script>
+    <script src="/static/js/dropdowns.js"></script>
+    <script src="/static/js/progress_stream.js"></script>
+    <script src="/static/js/categories.js"></script>
+    <script src="/static/js/item_detail.js"></script>
+    <script src="/static/js/main.js"></script>
 
     {% block scripts %}{% endblock %}
 </body>

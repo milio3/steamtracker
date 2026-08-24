@@ -1,0 +1,47 @@
+{% from "components/icons.html" import steam_icon %}
+
+<!-- Barra de Control de Objetos Activos (En seguimiento (X)) -->
+<div class="space-y-4">
+    <div class="flex items-center justify-between pt-2 pb-1 border-b border-slate-800/80 cursor-pointer select-none" onclick="document.getElementById('items-cards-grid').classList.toggle('hidden')">
+        <div class="flex items-center space-x-2 text-xs font-bold text-slate-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>En seguimiento ({{ metrics.active_items_cards|length if metrics and metrics.active_items_cards else 0 }})</span>
+        </div>
+        <span class="text-[11px] text-slate-400 hover:text-slate-200 transition">Mostrar / Ocultar</span>
+    </div>
+
+    <!-- Grid de Tarjetas de Objetos Activos (Máximo 3 columnas por fila) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="items-cards-grid">
+        {% set active_items = metrics.active_items_cards if metrics and metrics.active_items_cards else [] %}
+        {% set categories_colors = metrics.categories_colors if metrics and metrics.categories_colors else {} %}
+        
+        {% for item_data in active_items %}
+            {% include "components/item_card.html" %}
+        {% else %}
+        <div class="col-span-full p-12 text-center text-slate-500 text-xs bg-slate-900/40 rounded-2xl border border-slate-800">
+            No hay objetos activos en tu lista de seguimiento. Pulsa en "Añadir Objeto" para empezar.
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Sección Compacta para Objetos Pausados (Pausados (Y)) -->
+{% set paused_items = metrics.paused_items_cards if metrics and metrics.paused_items_cards else [] %}
+{% if paused_items|length > 0 %}
+<div class="mt-8 pt-4 space-y-3">
+    <div class="flex items-center justify-between cursor-pointer select-none py-1" onclick="document.getElementById('paused-items-container').classList.toggle('hidden')">
+        <div class="flex items-center space-x-2 text-xs font-bold text-slate-400">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span>Pausados ({{ paused_items|length }})</span>
+        </div>
+        <span class="text-[11px] text-slate-500 hover:text-slate-400 transition">Mostrar / Ocultar</span>
+    </div>
+
+    <!-- Lista Compacta de Pausados en Filas Delgadas -->
+    <div id="paused-items-container" class="space-y-2">
+        {% for item_data in paused_items %}
+            {% include "components/item_card_paused.html" %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}

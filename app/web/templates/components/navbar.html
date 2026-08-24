@@ -1,0 +1,30 @@
+<!-- Navbar Global -->
+<header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center space-x-6">
+            <!-- Logo e Icono -->
+            <a href="/" class="flex items-center space-x-2.5 text-2xl font-black tracking-tight text-white hover:opacity-90 transition flex-shrink-0">
+                <span class="w-10 h-10 rounded-xl bg-sky-500 flex items-center justify-center text-slate-950 shadow-md">
+                    <svg class="w-6 h-6 text-slate-950 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.237 2.636 7.855 6.356 9.312l2.366-3.415c-.415-.494-.666-1.127-.666-1.821 0-1.611 1.306-2.917 2.917-2.917.472 0 .914.113 1.306.313l2.846-4.108c-.732-.828-1.782-1.353-2.952-1.353-2.209 0-4 1.791-4 4 0 .39.056.767.16 1.123l-2.316 3.342C4.945 15.342 4 13.782 4 12c0-4.411 3.589-8 8-8s8 3.589 8 8c0 3.738-2.57 6.877-6.046 7.763l-.707-1.021C14.41 18.243 15 17.198 15 16c0-1.657-1.343-3-3-3-.45 0-.872.1-1.25.279L8.85 10.42C9.72 9.549 10.92 9 12.25 9c2.623 0 4.75 2.127 4.75 4.75 0 1.25-.48 2.39-1.27 3.24l2.82 4.07C20.69 19.46 22 15.93 22 12c0-5.523-4.477-10-10-10z"/></svg>
+                </span>
+                <span>Steam<span class="text-sky-400">Tracker</span></span>
+            </a>
+        </div>
+        
+        <nav class="flex items-center space-x-2.5">
+            <!-- Botón Añadir Objeto -->
+            <button type="button" onclick="openAddItemModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-950/40 text-slate-200 hover:text-emerald-200 border border-slate-700 hover:border-emerald-500/50 transition flex items-center group shadow-sm">
+                <svg class="w-3.5 h-3.5 mr-1.5 text-emerald-400 group-hover:text-emerald-300 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Añadir Objeto</span>
+            </button>
+
+            <!-- Botón de Gestión de Categorías -->
+            <button type="button" onclick="openCategoriesModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center">
+                <svg class="w-3.5 h-3.5 mr-1.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span>Categorías</span>
+            </button>
+
+            <a href="/docs" target="_blank" class="text-xs font-medium text-slate-400 hover:text-white transition">API Docs</a>
+        </nav>
+    </div>
+</header>

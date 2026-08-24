@@ -1,13 +1,13 @@
 import time
+import random
 import logging
 import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy.orm import Session
 
-from app.database.session import SessionLocal, engine, Base
-from app.models.script import Script, ScriptState
-from app.plugins.registry import registry
-from app.worker.runner import execute_script, compute_next_run
+from app.database.session import SessionLocal
+from app.models.item import TrackedItem as Item, ItemState
+from app.worker.runner import execute_check, compute_next_run
 
 logging.basicConfig(
     level=logging.INFO,
@@ -15,35 +15,40 @@ logging.basicConfig(
 )
 logger = logging.getLogger("steamtracker.worker")
 
-def check_and_run_scheduled_scripts():
+def check_and_run_scheduled_items():
     """
-    Revisa periódicamente los scripts activos cuya próxima ejecución (next_run_at)
+    Revisa periódicamente los items activos cuya próxima comprobación (next_run_at)
     sea menor o igual al timestamp actual.
     """
     db: Session = SessionLocal()
     try:
         now = datetime.datetime.now()
-        # Buscar scripts activos listos para ejecutar
-        scripts_to_run = db.query(Script).filter(
-            Script.state == ScriptState.ACTIVE,
-            Script.next_run_at != None,
-            Script.next_run_at <= now
+        items_to_run = db.query(Item).filter(
+            Item.state == ItemState.ACTIVE,
+            Item.next_run_at != None,
+            Item.next_run_at <= now
         ).all()
 
-        for s in scripts_to_run:
-            logger.info(f"Disparando ejecución programada para el script '{s.name}' (ID: {s.id})")
+        for idx, it in enumerate(items_to_run):
+            logger.info(f"Disparando comprobación programada para '{it.market_hash_name}' (ID: {it.item_id})")
             try:
-                execute_script(db, s.id, trigger_type="AUTO")
+                execute_check(db, it.item_id, trigger_type="AUTO")
             except Exception as e:
-                logger.error(f"Error ejecutando script programado {s.id}: {e}", exc_info=True)
+                logger.error(f"Error ejecutando comprobación programada {it.item_id}: {e}", exc_info=True)
+            
+            # Espaciado (Jitter) entre peticiones si hay más elementos en la cola
+            if idx < len(items_to_run) - 1:
+                jitter = random.uniform(1.5, 4.0)
+                logger.info(f"Worker en pausa (Jitter) por {jitter:.2f}s antes de la siguiente comprobación...")
+                time.sleep(jitter)
 
-        # Si hay scripts activos sin next_run_at inicializado, inicializarlos
-        uninitialized_scripts = db.query(Script).filter(
-            Script.state == ScriptState.ACTIVE,
-            Script.next_run_at == None
+        # Si hay items activos sin next_run_at inicializado, inicializarlos
+        uninitialized_items = db.query(Item).filter(
+            Item.state == ItemState.ACTIVE,
+            Item.next_run_at == None
         ).all()
-        for s in uninitialized_scripts:
-            s.next_run_at = compute_next_run(s.cron_expression, now)
+        for it in uninitialized_items:
+            it.next_run_at = compute_next_run(it.cron_expression, now)
             db.commit()
 
     except Exception as e:
@@ -55,17 +60,9 @@ def start_worker():
     """Punto de entrada del proceso Worker"""
     logger.info("Iniciando SteamTracker Worker...")
     
-    # Asegurar que las tablas existan
-    Base.metadata.create_all(bind=engine)
-    
-    # Descubrir plugins
-    registry.discover_plugins()
-    logger.info(f"Plugins descubiertos: {list(registry.list_plugins().keys())}")
-
-    # Inicializar APScheduler
     scheduler = BackgroundScheduler()
-    # Comprobar cada 10 segundos scripts pendientes
-    scheduler.add_job(check_and_run_scheduled_scripts, 'interval', seconds=10)
+    # Comprobar cada 10 segundos items pendientes
+    scheduler.add_job(check_and_run_scheduled_items, 'interval', seconds=10)
     scheduler.start()
     logger.info("APScheduler iniciado correctamente (intervalo de polling: 10s)")
 

@@ -1,201 +1,140 @@
-# SteamTracker 🎯
+# SteamTracker 🎮📈
 
-Plataforma web self-hosted ligera, moderna y extensible diseñada para el **seguimiento, monitorización periódica y búsqueda automática del precio más bajo** de objetos en **Steam Community Market** (CS2, Dota 2, Rust, TF2 y cualquier juego de Steam).
+Plataforma moderna, autónoma y modular para la monitorización continua y el seguimiento de precios en tiempo real de artículos del **Steam Community Market**.
 
-Permite definir alertas por precio objetivo, organizar los objetos por categorías personalizables con colores, cambiar de moneda al vuelo (EUR / USD), registrar el historial de consultas y visualizar la evolución histórica de precios mediante gráficos interactivos.
-
-Optimizado especialmente para hardware de bajo consumo como **Raspberry Pi 4 / DietPi** mediante **Docker** y **Docker Compose**.
+Diseñada especialmente para ejecutarse de forma ligera y eficiente en arquitecturas **ARM64 (Raspberry Pi 4)** mediante contenedores Docker, con persistencia optimizada en **SQLite (modo WAL)**, interfaz reactiva con **HTMX + Tailwind CSS** y visualización histórica con **Chart.js**.
 
 ---
 
 ## 🌟 Características Principales
 
-- 🎮 **Soporte Total para Steam Community Market**:
-  - Detección e identificación canónica de cualquier enlace de Steam Market.
-  - Soporte para filtros avanzados de Counter-Strike 2 (StatTrak™, calidades y grados de desgaste: *Factory New, Minimal Wear, Field-Tested, etc.*).
-  - Consulta automática del precio más bajo disponible mediante la API oficial de Steam y web scraping de respaldo.
-- 📁 **Gestión Dinámica de Categorías y Colores**:
-  - Agrupa tus objetos por categorías personalizadas.
-  - Paleta de colores visuales para rápida identificación.
-  - Drag & Drop interactivo para mover objetos de categoría en tiempo real.
-- 💶 **Soporte Multidivisa al Vuelo**:
-  - Moneda base en Euros (`EUR €`) con conversión instantánea a Dólares (`USD $`).
-  - Formato normalizado con 2 decimales y coma decimal (`80,00 EUR`).
-- ⏱️ **Motor de Consulta Asíncrono (Worker Scheduler)**:
-  - Comprobaciones automáticas en segundo plano según frecuencias seleccionables (5 min, 15 min, 30 min, 1 hora, 8 horas, 1 día, 1 semana).
-  - Ejecuciones manuales instantáneas con cálculo exacto del próximo intervalo de consulta.
-  - Registro claro de comprobaciones automáticas (`Auto`) y manuales (`Manual`).
-  - Resiliencia continua: las consultas fallidas por rate-limit no desactivan la monitorización periódica.
-- 📊 **Historial y Gráficas Interactivas**:
-  - Visualización del historial de comprobaciones paginado y con numeración relativa por objeto.
-  - Gráficos de evolución temporal de precios con **Chart.js** y línea de precio objetivo.
-  - Desplegable directo de respuestas JSON de Steam y logs de ejecución.
-- ⚡ **Stack Tecnológico Ultraligero**:
-  - Backend con **FastAPI** + **SQLAlchemy** (SQLite WAL mode).
-  - Frontend reactivo sin Node.js en producción usando **Jinja2** + **HTMX** + **TailwindCSS**.
-  - Scheduler ligero con **APScheduler**.
-- 🛡️ **Seguridad y Persistencia**:
-  - Autenticación Básica HTTP opcional configurable mediante variables de entorno (`AUTH_ENABLED=false` por defecto).
-  - Base de datos persistente mediante volúmenes Docker.
+- **Seguimiento Automatizado:** Consultas programables mediante expresiones CRON (ej. cada 5 min, cada 30 min, diario) con jitter aleatorio para proteger la tasa de peticiones a Steam.
+- **Detección Automática:** Extracción automática del título canónico (`market_hash_name`), `appid`, nombre de juego/categoría e icono oficial desde la URL del artículo.
+- **Alertas y Precios Objetivo:** Indicadores visuales automáticos cuando un objeto alcanza o mejora el precio objetivo configurado (`menor o igual` / `mayor o igual`).
+- **Historial y Gráficos:** Registro de fluctuaciones de precio y gráficos interactivos con escala dinámica e indicador de objetivo mediante Chart.js.
+- **Streaming en Vivo (SSE):** Comprobaciones masivas o individuales paso a paso con barra de progreso y registros en tiempo real sin recargar la página.
+- **Gestión de Categorías y Paletas:** Organización de objetos por juego con asignación automática de colores y soporte para renombrado y personalización.
+- **Arquitectura Modular:** Componentes Jinja2 desacoplados (`templates/components/`) y scripts JavaScript modulares bajo `static/js/`.
 
 ---
 
-## 🏗️ Estructura del Proyecto
+## 🏗️ Arquitectura y Tecnologías
+
+- **Backend:** [FastAPI](https://fastapi.tiangolo.com/) (Python 3.11 / 3.12).
+- **Base de Datos:** SQLite con modo WAL (`journal_mode=WAL`, `synchronous=NORMAL`) para alta concurrencia y tolerancia a fallos.
+- **Planificador / Worker:** [APScheduler](https://apscheduler.readthedocs.io/) en un servicio worker desacoplado.
+- **Frontend:** Jinja2 con arquitectura por componentes, [HTMX](https://htmx.org/) para reactividad parcial sin SPA pesado y [Tailwind CSS](https://tailwindcss.com/) (tema oscuro).
+- **Visualización:** [Chart.js](https://www.chartjs.org/) con escalado dinámico.
+- **Contenedores:** Docker & Docker Compose (`compose.yml`).
+
+---
+
+## 📁 Estructura del Proyecto
 
 ```text
-steamtracker/
+steamtrack/
 ├── app/
-│   ├── api/                  # Endpoints REST de la API (/api/scripts, /api/categories)
-│   ├── auth/                 # Autenticación Básica HTTP opcional
-│   ├── database/             # Conexión SQLAlchemy y optimización SQLite en modo WAL
-│   ├── models/               # Modelos de base de datos (Script, Execution, Category)
-│   ├── schemas/              # Validaciones y esquemas Pydantic v2
-│   ├── services/             # Lógica de negocio, consultas a Steam y métricas
-│   ├── utils/                # Utilidades de fecha y zona horaria
-│   ├── web/                  # Rutas Jinja2, controladores web y componentes HTMX
-│   │   └── templates/        # Vistas HTML, componentes interactivos y Chart.js
-│   ├── worker/               # Proceso Worker independiente con APScheduler
-│   └── plugins/              # Arquitectura extensible de plugins de rastreo
-│       ├── base.py           # Interfaz BasePlugin y PluginMetadata
-│       ├── registry.py       # Registro y autodescubrimiento dinámico
-│       └── steam_market/     # Plugin rastreador de Steam Community Market
-├── tests/                    # Tests unitarios con Pytest
-├── Dockerfile.web            # Imagen Docker para el servidor Web y la API
-├── Dockerfile.worker         # Imagen Docker para el Worker de comprobación automática
-├── compose.yml               # Orquestación de servicios Web y Worker (Docker Compose v2)
-├── docker-compose.yml        # Alias de compatibilidad para Compose / Portainer
-├── .dockerignore             # Exclusión de archivos temporales de las imágenes Docker
-├── requirements.txt          # Dependencias Python
-├── .env.example              # Plantilla de variables de entorno
-└── DOCUMENTACION_STEAMTRACKER.md # Documentación técnica detallada
+│   ├── api/                  # Endpoints REST (FastAPI)
+│   ├── auth/                 # Dependencias de autenticación opcional
+│   ├── database/             # Configuración de SQLite y sesiones SQLAlchemy
+│   ├── models/               # Modelos de datos (TrackedItem, PriceCheck, Category)
+│   ├── schemas/              # Validadores Pydantic
+│   ├── services/             # Lógica de negocio (ItemService, CategoryService, SteamMarket)
+│   ├── utils/                # Utilidades (cron_helpers, time_helpers)
+│   ├── web/
+│   │   ├── router.py         # Rutas web HTML y partials HTMX
+│   │   ├── static/           # Archivos estáticos (js/, images/)
+│   │   └── templates/        # Plantillas Jinja2 y componentes modulares
+│   └── worker/               # Servicio de ejecución periódica (APScheduler)
+├── compose.yml               # Configuración multi-contenedor para producción
+├── Dockerfile.web            # Imagen Docker para el servidor Web FastAPI
+├── Dockerfile.worker         # Imagen Docker para el Worker de comprobaciones
+├── requirements.txt          # Dependencias de Python
+└── tests/                    # Pruebas unitarias e integración con pytest
 ```
 
 ---
 
-## ⚙️ Variables de Entorno (`.env`)
+## 🚀 Despliegue en Producción (Raspberry Pi 4)
 
-Copia `.env.example` a `.env` para personalizar tu configuración:
+El proyecto está preparado para su despliegue en DietPi / Debian ARM64 con almacenamiento persistente:
 
-```env
-# Entorno y Logging
-ENV=production
-LOG_LEVEL=INFO
-
-# Seguridad / Autenticación Básica (false = acceso directo sin login)
-AUTH_ENABLED=false
-AUTH_USERNAME=admin
-AUTH_PASSWORD=changeme123
-
-# Base de Datos (Persistencia SQLite)
-DATABASE_URL=sqlite:////app/data/steamtracker.db
-
-# Puerto del Host
-PORT=8000
-```
-
----
-
-## 🚀 Despliegue en Raspberry Pi / DietPi (Docker Compose)
-
-### 1. Instalación Inicial
-
-Siguiendo la convención recomendada para DietPi:
-
+### 1. Conexión SSH al servidor:
 ```bash
-# Crear directorio de la aplicación
-sudo mkdir -p /opt/apps
-cd /opt/apps
+ssh dev@127.0.0.1
+```
 
-# Clonar repositorio
-git clone https://github.com/milio3/steamtracker.git steamtracker
+### 2. Clonar el repositorio y preparar directorios:
+```bash
+cd /opt/apps
+git clone https://github.com/milio3/steamtrack.git steamtracker
 cd steamtracker
 
-# Configurar entorno
-cp .env.example .env
+# Crear directorio de datos persistentes en el almacenamiento DietPi
+sudo mkdir -p /mnt/dietpi_userdata/apps/steamtracker/data
+sudo chown -R dev:dev /mnt/dietpi_userdata/apps/steamtracker/data
+```
 
-# Construir y arrancar servicios en segundo plano
+### 3. Configurar variables de entorno:
+```bash
+cp .env.example .env
+nano .env
+```
+
+### 4. Levantar los servicios con Docker Compose:
+```bash
 docker compose up -d --build
 ```
 
-### 2. Acceso al Servicio
-- **Panel Web**: `http://<IP_DE_TU_RASPBERRY>:8000` (Ej: `http://127.0.0.1:8000`)
-- **Healthcheck**: `http://<IP_DE_TU_RASPBERRY>:8000/health`
-- **Documentación OpenAPI / Swagger**: `http://<IP_DE_TU_RASPBERRY>:8000/docs`
-
----
-
-## 🔄 Actualización desde GitHub
-
-Para aplicar nuevas versiones y cambios en producción:
-
+### 5. Actualizaciones continuas:
 ```bash
 cd /opt/apps/steamtracker
-git pull origin main
+git pull
 docker compose up -d --build
 ```
 
 ---
 
-## 📋 Comandos Útiles de Mantenimiento
+## 💻 Ejecución en Desarrollo Local
 
-```bash
-# Ver estado de los contenedores
-docker compose ps
+### Requisitos:
+- Python 3.11+
+- Git
 
-# Ver logs de la aplicación web en tiempo real
-docker compose logs -f web
-
-# Ver logs del worker de comprobación automática
-docker compose logs -f worker
-
-# Reiniciar servicios
-docker compose restart
-
-# Detener servicios
-docker compose down
-```
-
----
-
-## 💾 Persistencia y Backups
-
-La base de datos SQLite (`steamtracker.db`) se almacena de forma persistente en el sistema mediante el bind mount explícito:
-`/mnt/dietpi_userdata/apps/steamtracker/data:/app/data`
-
-Para realizar una copia de seguridad consistente de la base de datos:
-
-```bash
-# Copiar base de datos desde el contenedor en ejecución
-docker cp steamtracker_web:/app/data/steamtracker.db /tmp/steamtracker_backup_$(date +%Y%m%d_%H%M%S).db
-```
-
----
-
-## 💻 Desarrollo Local (Sin Docker)
-
+### Pasos:
 ```bash
 # 1. Crear y activar entorno virtual
 python -m venv .venv
-# En Linux/Mac:
-source .venv/bin/activate
-# En Windows (PowerShell):
-.venv\Scripts\Activate.ps1
+source .venv/bin/activate   # En Linux/macOS
+.venv\Scripts\activate      # En Windows PowerShell
 
 # 2. Instalar dependencias
 pip install -r requirements.txt
 
-# 3. Ejecutar servidor Web / API
-uvicorn app.main:app --reload --port 8000
+# 3. Configurar entorno local
+cp .env.example .env
 
-# 4. En otra terminal, ejecutar Worker / Scheduler
+# 4. Iniciar la aplicación web
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# 5. Iniciar el worker de fondo (en otra terminal)
 python -m app.worker.main
+```
 
-# 5. Ejecutar batería de tests
-python -m pytest
+- Acceso a la Web: [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
+- Documentación Swagger: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- Health Check: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
+
+---
+
+## 🧪 Ejecución de Tests
+
+```bash
+python -m pytest -v
 ```
 
 ---
 
 ## 📄 Licencia
 
-Este proyecto está bajo la Licencia MIT.
+Distribuido bajo la Licencia MIT. Consulta `LICENSE` para más detalles.

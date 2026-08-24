@@ -1,0 +1,76 @@
+<!-- Modal para Gestionar Categorías con Editor de Color -->
+<div id="categories-modal" class="fixed top-16 bottom-[57px] inset-x-0 z-40 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4 sm:px-6 lg:px-8">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 space-y-5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-base font-bold text-white flex items-center">
+                <span class="mr-2">📁</span> Gestión de Categorías y Colores
+            </h3>
+            <button type="button" onclick="closeCategoriesModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+        </div>
+
+        <!-- Formulario para Añadir Nueva Categoría con Paleta -->
+        <form action="/web/categories/create" method="POST" class="space-y-3">
+            <div class="flex space-x-2">
+                <input type="text" name="name" required placeholder="Nombre de la categoría..." 
+                       class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500">
+                <select name="color" class="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:border-sky-500">
+                    <option value="sky">🔵 Azul Celeste</option>
+                    <option value="indigo">🟣 Índigo</option>
+                    <option value="violet">🪻 Violeta</option>
+                    <option value="teal">🟢 Turquesa</option>
+                    <option value="amber">🟠 Ámbar</option>
+                    <option value="cyan">🧊 Cian</option>
+                    <option value="slate">⚪ Gris Pizarra</option>
+                </select>
+                <button type="submit" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg transition whitespace-nowrap">
+                    + Añadir
+                </button>
+            </div>
+        </form>
+
+        <!-- Listado de Categorías Existentes -->
+        <div class="space-y-2 max-h-64 overflow-y-auto pr-1" id="categories-list-container">
+            <!-- Se cargan dinámicamente -->
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 text-right">
+            <button type="button" onclick="closeCategoriesModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
+                Cerrar
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Editar Categoría Existente (Nombre y Color) -->
+<div id="edit-category-modal" class="fixed top-16 bottom-[57px] inset-x-0 z-50 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4 sm:px-6 lg:px-8">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 class="text-sm font-bold text-white">Editar Categoría</h3>
+            <button type="button" onclick="closeEditCategoryModal()" class="text-slate-400 hover:text-white text-lg">&times;</button>
+        </div>
+        <form action="/web/categories/rename" method="POST" class="space-y-3">
+            <input type="hidden" id="edit_old_name" name="old_name">
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Nombre</label>
+                <input type="text" id="edit_new_name" name="new_name" required 
+                       class="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-white focus:border-sky-500">
+            </div>
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Color</label>
+                <select id="edit_color" name="color" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-200 focus:border-sky-500">
+                    <option value="sky">🔵 Azul Celeste</option>
+                    <option value="indigo">🟣 Índigo</option>
+                    <option value="violet">🪻 Violeta</option>
+                    <option value="teal">🟢 Turquesa</option>
+                    <option value="amber">🟠 Ámbar</option>
+                    <option value="cyan">🧊 Cian</option>
+                    <option value="slate">⚪ Gris Pizarra</option>
+                </select>
+            </div>
+            <div class="pt-2 flex justify-end space-x-2">
+                <button type="button" onclick="closeEditCategoryModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg">Cancelar</button>
+                <button type="submit" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg shadow-sm">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>

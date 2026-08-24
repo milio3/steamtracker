@@ -1,155 +1,53 @@
 {% extends "base.html" %}
+{% from "components/icons.html" import steam_icon %}
 
-{% block title %}SteamTracker - Lista de Deseos{% endblock %}
+{% block title %}SteamTracker{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Lista de Deseos (Objetos Rastreados por Categorías con Paleta) -->
-    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <span class="w-7 h-7 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 text-sm">
-                    📋
-                </span>
-                <div>
-                    <h2 class="text-base font-bold text-white tracking-wide">Lista de Deseos</h2>
-                    <p class="text-[11px] text-slate-400">Seguimiento y búsqueda automática del precio más bajo en Steam.</p>
-                </div>
-            </div>
-            <!-- Botón que abre el modal -->
-            <button type="button" onclick="openAddItemModal()" class="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
-                <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Añadir Objeto
-            </button>
-        </div>
+    <!-- Barra de Acciones del Dashboard (Componente Modular) -->
+    {% include "components/dashboard_toolbar.html" %}
 
-        <div class="divide-y divide-slate-800" id="scripts-list" hx-get="/partials/scripts-list" hx-trigger="every 10s">
-            {% include "components/scripts_list_table.html" %}
-        </div>
+    <!-- Contenedor HTMX para el Grid de Tarjetas de Objetos y Sección de Pausados -->
+    <div id="items-list" hx-get="/partials/items-list" hx-trigger="every 10s">
+        {% include "components/items_list_table.html" %}
     </div>
 
-    <!-- Últimas Comprobaciones de Precios (Máximo 10, con Tipo Manual/Automático y Año en Fecha) -->
-    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <div class="px-6 py-3.5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="flex items-center space-x-2.5">
-                <span class="w-6 h-6 rounded-md bg-slate-800 flex items-center justify-center text-slate-400 text-xs">
-                    ⏱️
-                </span>
-                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Últimas Comprobaciones de Precios</h3>
-            </div>
-            
-            <!-- Filtro de Categorías Estilizado -->
-            <div class="flex items-center space-x-2">
-                <span class="text-[11px] text-slate-400 font-medium">Categoría:</span>
-                <select id="filter-exec-category" onchange="filterExecutionsByCategory(this.value)" 
-                        class="rounded-lg bg-slate-950 border border-slate-700/80 px-2.5 py-1 text-xs text-white font-medium focus:border-sky-500 focus:outline-none">
-                    <option value="ALL">Todas las Categorías</option>
-                    {% for cat_name in categories %}
-                        <option value="{{ cat_name }}">{{ cat_name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-800 text-left text-xs table-fixed">
-                <thead class="bg-slate-900/60 border-b border-slate-800">
-                    <tr class="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
-                        <th class="py-2.5 px-4 w-2/6">OBJETO</th>
-                        <th class="py-2.5 px-4 w-1/6 text-center">CATEGORÍA</th>
-                        <th class="py-2.5 px-4 w-1/6 text-center">TIPO</th>
-                        <th class="py-2.5 px-4 w-1/6 text-center">FECHA</th>
-                        <th class="py-2.5 px-4 w-1/6 text-center">PRECIO</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/60 text-slate-300" id="executions-table-body">
-                    {% for exec in metrics.recent_executions %}
-                    {% set cur_price = exec.result.data.price if exec.result and exec.result.data and exec.result.data.price else None %}
-                    {% set target_p = exec.script.config.target_price if exec.script and exec.script.config else None %}
-                    {% set is_good_price = (cur_price is not none and target_p is not none and (cur_price|float <= target_p|float)) %}
-                    {% set cat_name = exec.script.category or 'Sin categorizar' %}
-                    {% set cat_info = metrics.grouped_categories.get(cat_name) if metrics.grouped_categories else None %}
-                    {% set cat_dot = cat_info.style.dot if cat_info else 'bg-slate-400' %}
-                    <tr class="hover:bg-slate-800/30 transition exec-row" data-exec-cat="{{ cat_name }}">
-                        <!-- Objeto -->
-                        <td class="py-2.5 px-4 align-middle">
-                            <div class="flex items-center space-x-2.5 truncate">
-                                <span class="w-1.5 h-1.5 rounded-full {% if exec.status == 'SUCCESS' %}bg-emerald-400{% elif exec.status == 'ERROR' %}bg-rose-400{% else %}bg-amber-400 animate-pulse{% endif %} flex-shrink-0"></span>
-                                {% if exec.result and exec.result.data and exec.result.data.item_icon_url %}
-                                    <img src="{{ exec.result.data.item_icon_url }}" class="w-6 h-6 object-contain rounded bg-slate-950 p-0.5 border border-slate-800 flex-shrink-0" alt="">
-                                {% endif %}
-                                <a href="/scripts/{{ exec.script_id }}" class="font-medium text-slate-200 hover:text-sky-400 truncate transition block" title="Ver detalle del objeto">
-                                    {{ exec.script.name }}
-                                </a>
-                            </div>
-                        </td>
-
-                        <!-- Categoría con Punto de Color Exacto -->
-                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap text-[11px]">
-                            <span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300 font-medium">
-                                <span class="w-1.5 h-1.5 rounded-full {{ cat_dot }}"></span>
-                                <span>{{ cat_name }}</span>
-                            </span>
-                        </td>
-
-                        <!-- Tipo: Manual o Automática -->
-                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap text-[11px]">
-                            {% if exec.trigger_type == 'AUTO' %}
-                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-950/60 border border-sky-800/80 text-sky-400">
-                                    Auto
-                                </span>
-                            {% else %}
-                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-800 border border-slate-700 text-slate-300">
-                                    Manual
-                                </span>
-                            {% endif %}
-                        </td>
-
-                        <!-- Fecha con Año Completo -->
-                        <td class="py-2.5 px-4 text-center align-middle text-slate-400 text-[11px] whitespace-nowrap">
-                            {{ exec.started_at.strftime('%d/%m/%Y %H:%M:%S') }}
-                        </td>
-
-                        <!-- Precio -->
-                        <td class="py-2.5 px-4 text-center align-middle whitespace-nowrap">
-                            {% if cur_price is not none %}
-                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold {% if is_good_price %}bg-sky-950/70 border border-sky-800/80 text-sky-300{% else %}bg-amber-950/60 border border-amber-800/70 text-amber-300{% endif %}"
-                                      data-price-val="{{ cur_price }}" 
-                                      data-price-curr="{{ exec.result.data.currency or 'EUR' }}">
-                                    {{ "%.2f"|format(cur_price|float)|replace('.', ',') }} {{ exec.result.data.currency or 'EUR' }}
-                                </span>
-                            {% elif exec.error_message %}
-                                <span class="text-rose-400 text-[11px] truncate block max-w-[150px] mx-auto" title="{{ exec.error_message }}">Error en consulta</span>
-                            {% else %}
-                                <span class="text-slate-500 text-[11px]">-</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="5" class="py-8 text-center text-slate-500 text-xs">
-                            Tu lista de deseos está vacía. Añade un objeto para empezar a rastrear precios.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <!-- Modal para Historial de Últimas Comprobaciones (Componente Modular) -->
+    {% include "components/recent_checks_modal.html" %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+    function openRecentChecksModal() {
+        document.getElementById('recent-checks-modal').classList.remove('hidden');
+    }
+
+    function closeRecentChecksModal() {
+        document.getElementById('recent-checks-modal').classList.add('hidden');
+    }
+
     function filterExecutionsByCategory(selectedCat) {
+        let visibleCount = 0;
         document.querySelectorAll('.exec-row').forEach(row => {
             const rowCat = row.getAttribute('data-exec-cat');
             if (selectedCat === 'ALL' || rowCat === selectedCat) {
                 row.style.display = '';
+                visibleCount++;
             } else {
                 row.style.display = 'none';
             }
         });
+
+        const noFilteredRow = document.getElementById('no-filtered-checks-row');
+        if (noFilteredRow) {
+            if (visibleCount === 0) {
+                noFilteredRow.classList.remove('hidden');
+            } else {
+                noFilteredRow.classList.add('hidden');
+            }
+        }
     }
 </script>
 {% endblock %}
