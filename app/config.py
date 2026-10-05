@@ -19,18 +19,15 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     
-    # Raspberry Pi (Configuración de conexión para scripts de desarrollo)
-    RPI_HOST: str = "127.0.0.1"
-    RPI_PORT: int = 22
-    RPI_USER: str = "root"
-    RPI_PASSWORD: str = ""
-    RPI_APP_DIR: str = "/opt/steamtracker"
-    
     # Servicio de Notificaciones (m3NotifyBot)
-    NOTIFY_SERVICE_URL: str = "http://127.0.0.1:8500"
+    NOTIFY_SERVICE_URL: str = "http://localhost:8500"
     NOTIFY_API_KEY: str = ""
     NOTIFY_TIMEOUT: float = 10.0
     
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(".env.desa", ".env") if (BASE_DIR / ".env.desa").exists() else ".env",
+        env_file_encoding="utf-8",
+        extra="ignore"
+    )
 
 settings = Settings()

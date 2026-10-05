@@ -32,7 +32,8 @@ htmlcov/
 
 # Environment & Secrets
 .env
-.env.local
+.env.*
+!.env.example
 
 # Database & Persistent storage
 data/
