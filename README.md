@@ -11,7 +11,7 @@ Diseñada especialmente para ejecutarse de forma ligera y eficiente en arquitect
 - **Seguimiento Automatizado:** Consultas programables mediante expresiones CRON (ej. cada 5 min, cada 30 min, diario) con jitter aleatorio para proteger la tasa de peticiones a Steam.
 - **Detección Automática:** Extracción automática del título canónico (`market_hash_name`), `appid`, nombre de juego/categoría e icono oficial desde la URL del artículo.
 - **Alertas y Precios Objetivo:** Indicadores visuales automáticos cuando un objeto alcanza o mejora el precio objetivo configurado (`menor o igual` / `mayor o igual`).
-- **Notificaciones de Telegram:** Integración con `m3NotifyBot` para despachar alertas instantáneas formateadas en HTML a chats de Telegram con selector de temporalidad y control de cooldown (1h, 6h, 12h, 24h, una sola vez).
+- **Notificaciones de Telegram:** Integración con `m3NotifyBot` para despachar alertas instantáneas a chats de Telegram con selector de temporalidad y control de cooldown (1h, 6h, 12h, 24h, una sola vez).
 - **Historial y Gráficos:** Registro de fluctuaciones de precio y gráficos interactivos con escala dinámica e indicador de objetivo mediante Chart.js.
 - **Streaming en Vivo (SSE):** Comprobaciones masivas o individuales paso a paso con barra de progreso y registros en tiempo real sin recargar la página.
 - **Gestión de Categorías y Paletas:** Organización de objetos por juego con asignación automática de colores y soporte para renombrado y personalización.

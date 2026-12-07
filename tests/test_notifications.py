@@ -70,16 +70,39 @@ def test_format_alert_message():
     )
     msg = NotificationService.format_alert_message(item, current_price=11.90)
 
-    # Verificar que contiene nombre, precio y enlace
-    assert "AK-47 | Redline (Field-Tested)" in msg
-    assert "11.90 €" in msg or "11,90 €" in msg or "11.90" in msg
-    assert "12.50 €" in msg or "12,50 €" in msg or "12.50" in msg
-    assert "https://steamcommunity.com/market/listings/730/AK-47" in msg
-    assert "🎯 <b>¡Objetivo de Precio Alcanzado!</b>" in msg
+    # Verificar formato exacto de 3 líneas con SteamTracker en negrita y sin línea de Artículo
+    expected_msg = (
+        "🟢 Alerta de precio en <b>SteamTracker</b>\n"
+        "💰 Precio actual: <code>11,90 €</code> (Objetivo: <code>12,50 €</code>)\n"
+        "🔗 Ver en Steam Community Market: https://steamcommunity.com/market/listings/730/AK-47%20%7C%20Redline%20(Field-Tested)"
+    )
+    assert msg == expected_msg
+
+    # Verificar que NO contiene el texto eliminado ni etiquetas <a ...>
+    assert "Artículo:" not in msg
+    assert "📦" not in msg
+    assert "¡Objetivo de precio alcanzado!" not in msg
+    assert "🎯" not in msg
+    assert "<a " not in msg
+    assert "</a>" not in msg
 
     # Verificar que NO contiene la fecha de detección ni condición
     assert "Detectado:" not in msg
     assert "Condición:" not in msg
+
+
+def test_format_alert_message_fallback_url():
+    item = TrackedItem(
+        market_hash_name="Kingdom 50th Anniversary Coin",
+        steam_url=None,
+        steam_app_id=3678970,
+        target_price=0.06,
+        currency="EUR"
+    )
+    msg = NotificationService.format_alert_message(item, current_price=0.06)
+
+    assert "https://steamcommunity.com/market/listings/3678970/Kingdom%2050th%20Anniversary%20Coin" in msg
+    assert "<code>0,06 €</code> (Objetivo: <code>0,06 €</code>)" in msg
 
 
 def test_item_notifications_crud(db):
@@ -140,6 +163,8 @@ def test_process_item_alert_success_and_cooldown(mock_post, db):
     assert alert.sent_at is not None
     assert item.last_alert_sent_at is not None
     assert mock_post.call_count == 1
+    assert mock_post.call_args.kwargs["json"]["include_header"] is False
+    assert mock_post.call_args.kwargs["json"]["message_html"] is True
 
     # 2. Segundo disparo inmediato -> Omitido por cooldown de 1d
     second_alert = NotificationService.process_item_alert(db, item, check=None, current_price=14.20)

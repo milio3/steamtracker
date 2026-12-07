@@ -1,8 +1,10 @@
 """Servicio de gestión y despacho de notificaciones y alertas hacia m3NotifyBot."""
 
 import datetime
+import html
 import logging
 from typing import Optional
+from urllib.parse import quote
 import httpx
 from sqlalchemy.orm import Session
 
@@ -48,28 +50,28 @@ class NotificationService:
 
     @staticmethod
     def format_alert_message(item: TrackedItem, current_price: float) -> str:
-        """Formatea el mensaje en HTML para Telegram según los requisitos del usuario.
-        
-        Incluye:
-        - Título / Encabezado
-        - Nombre oficial del artículo
-        - Precio actual vs Precio objetivo
-        - Enlace directo a Steam Community Market
+        """Formatea el mensaje HTML compacto (3 líneas) para Telegram vía m3NotifyBot.
+
+        Escapa la URL con html.escape para garantizar compatibilidad con parse_mode="HTML"
+        cuando se envía con message_html=True e include_header=False.
         """
         currency = item.currency or "EUR"
         currency_symbol = "€" if currency.upper() == "EUR" else ("$" if currency.upper() == "USD" else currency)
-        
+
+        current_str = f"{current_price:.2f}".replace(".", ",")
         target_str = ""
         if item.target_price is not None:
-            target_str = f" (Objetivo: {item.target_price:.2f} {currency_symbol})"
+            target_val = f"{item.target_price:.2f}".replace(".", ",")
+            target_str = f" (Objetivo: <code>{target_val} {currency_symbol}</code>)"
 
-        steam_url = item.steam_url or f"https://steamcommunity.com/market/listings/730/{item.market_hash_name}"
+        app_id = item.steam_app_id or 730
+        steam_url = item.steam_url or f"https://steamcommunity.com/market/listings/{app_id}/{quote(item.market_hash_name, safe='')}"
+        safe_url = html.escape(steam_url, quote=False)
 
         return (
-            f"🎯 <b>¡Objetivo de Precio Alcanzado!</b>\n\n"
-            f"<b>Artículo:</b> {item.market_hash_name}\n"
-            f"<b>Precio Actual:</b> {current_price:.2f} {currency_symbol}{target_str}\n\n"
-            f'🔗 <a href="{steam_url}">Ver en Steam Community Market</a>'
+            f"🟢 Alerta de precio en <b>SteamTracker</b>\n"
+            f"💰 Precio actual: <code>{current_str} {currency_symbol}</code>{target_str}\n"
+            f"🔗 Ver en Steam Community Market: {safe_url}"
         )
 
     @classmethod
@@ -124,7 +126,9 @@ class NotificationService:
             "source": "steamtrack",
             "title": f"Alerta de Precio: {item.market_hash_name}",
             "message": message_body,
-            "severity": "success"
+            "severity": "success",
+            "include_header": False,
+            "message_html": True,
         }
         headers = {
             "X-API-Key": settings.NOTIFY_API_KEY,
